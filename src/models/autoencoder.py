@@ -2,36 +2,68 @@
 autoencoder.py — Network Intrusion Detection
 MLOps Project 2026
 
-Autoencoder, an anomaly detector.
+Autoencoder, an anomaly detector (PyTorch).
 
 It learns to reconstruct benign flows only; the attack score is
 the reconstruction error. It can flag an attack family it has
 never seen, but it also flags unusual benign traffic.
 
-Training: up to train_cap benign flows, 80 % to fit the network,
-20 % held out to set the threshold so that a share
-false_positive_target of them is flagged.
+Network: the encoder compresses a flow (38 features) to a code of
+code_size values, the decoder rebuilds the flow from the code.
+Both are trained together on the reconstruction error.
+
+Training: up to train_cap benign flows, split into
+    70 % to train the network,
+    10 % to stop training when their error stops improving,
+    20 % held out to set the threshold so that a share
+         false_positive_target of them is flagged.
 Settings: params.yaml, train.autoencoder.
 """
 
+import copy
+
 import numpy as np
 import pandas as pd
+import torch
+from torch import nn
 
-from sklearn.neural_network import MLPRegressor
 from sklearn.preprocessing import StandardScaler
 
 from .base import Detector
 
 NAME = "Autoencoder"
 
+BATCH_SIZE = 512
+LEARNING_RATE = 1e-3
+PATIENCE = 5             # epochs without improvement before stopping
+MIN_IMPROVEMENT = 1e-4   # smaller decrease of the error = no improvement
+
+
+class Network(nn.Module):
+
+    def __init__(self, n_features, hidden, code_size):
+        super().__init__()
+        self.encoder = nn.Sequential(
+            nn.Linear(n_features, hidden), nn.ReLU(),
+            nn.Linear(hidden, code_size)
+        )
+        self.decoder = nn.Sequential(
+            nn.Linear(code_size, hidden), nn.ReLU(),
+            nn.Linear(hidden, n_features)
+        )
+
+    def forward(self, x):
+        return self.decoder(self.encoder(x))
+
 
 class Autoencoder(Detector):
 
-    def __init__(self, hidden_layer_sizes=(32, 8, 32), max_iter=200,
+    def __init__(self, hidden=32, code_size=8, max_epochs=200,
                  train_cap=200_000, false_positive_target=0.01,
                  random_state=42):
-        self.hidden_layer_sizes = hidden_layer_sizes
-        self.max_iter = max_iter
+        self.hidden = hidden
+        self.code_size = code_size
+        self.max_epochs = max_epochs
         self.train_cap = train_cap
         self.false_positive_target = false_positive_target
         self.random_state = random_state
@@ -41,6 +73,16 @@ class Autoencoder(Detector):
         x = np.nan_to_num(np.asarray(X, dtype="float64"))
         return np.log1p(np.clip(x, 0, None))
 
+    def _tensor(self, X):
+        """Flows as a standardized tensor of shape (flows, features)."""
+        z = self.scaler_.transform(self._prepare(X))
+        return torch.tensor(z, dtype=torch.float32)
+
+    def _errors(self, x):
+        """Mean squared reconstruction error of each flow."""
+        with torch.no_grad():
+            return ((self.net_(x) - x) ** 2).mean(dim=1).numpy()
+
     def fit(self, X, y=None):
         X = pd.DataFrame(X)
         self.feature_names_in_ = np.asarray(X.columns, dtype=object)
@@ -49,37 +91,82 @@ class Autoencoder(Detector):
             min(self.train_cap, len(benign)),
             random_state=self.random_state
         )
-        cut = int(0.8 * len(benign))
+        n = len(benign)
+        train = benign.iloc[:int(0.7 * n)]
+        val = benign.iloc[int(0.7 * n):int(0.8 * n)]
+        held_out = benign.iloc[int(0.8 * n):]
 
-        self.scaler_ = StandardScaler()
-        self.net_ = MLPRegressor(
-            hidden_layer_sizes=self.hidden_layer_sizes,
-            activation="relu",
-            batch_size=512,
-            learning_rate_init=1e-3,
-            max_iter=self.max_iter,
-            early_stopping=True,
-            n_iter_no_change=5,
-            random_state=self.random_state
-        )
-        z = self.scaler_.fit_transform(self._prepare(benign.iloc[:cut]))
-        self.net_.fit(z, z)
+        self.scaler_ = StandardScaler().fit(self._prepare(train))
+        torch.manual_seed(self.random_state)
+        self.net_ = Network(X.shape[1], self.hidden, self.code_size)
+        self._train(self._tensor(train), self._tensor(val))
 
         self.threshold_ = np.quantile(
-            self.attack_score(benign.iloc[cut:]),
+            self.attack_score(held_out),
             1 - self.false_positive_target
         )
         return self
 
+    def _train(self, x_train, x_val):
+        """Adam on the reconstruction error, with early stopping on x_val."""
+        optimizer = torch.optim.Adam(self.net_.parameters(), lr=LEARNING_RATE)
+        shuffle = torch.Generator().manual_seed(self.random_state)
+        best_error, waited = np.inf, 0
+        best_weights = copy.deepcopy(self.net_.state_dict())
+
+        for epoch in range(self.max_epochs):
+            self.epochs_ = epoch + 1
+            order = torch.randperm(len(x_train), generator=shuffle)
+            for batch in order.split(BATCH_SIZE):
+                x = x_train[batch]
+                loss = ((self.net_(x) - x) ** 2).mean()
+                optimizer.zero_grad()
+                loss.backward()
+                optimizer.step()
+
+            error = self._errors(x_val).mean()
+            if error < best_error - MIN_IMPROVEMENT:
+                best_error, waited = error, 0
+                best_weights = copy.deepcopy(self.net_.state_dict())
+            else:
+                waited += 1
+                if waited == PATIENCE:
+                    break
+
+        self.net_.load_state_dict(best_weights)
+
     def attack_score(self, X):
-        z = self.scaler_.transform(self._prepare(X))
-        return ((z - self.net_.predict(z)) ** 2).mean(axis=1)
+        return self._errors(self._tensor(X))
+
+    # Saved (joblib) with the weights as numpy arrays: a pickled torch
+    # tensor holds its memory address, so the same model would give a
+    # different file at each run and DVC would rerun the next stages.
+    def __getstate__(self):
+        state = dict(super().__getstate__())
+        if "net_" in state:
+            state["net_"] = {
+                name: w.numpy() for name, w in self.net_.state_dict().items()
+            }
+        return state
+
+    def __setstate__(self, state):
+        state = dict(state)
+        weights = state.pop("net_", None)
+        super().__setstate__(state)
+        if weights is not None:
+            self.net_ = Network(
+                len(self.feature_names_in_), self.hidden, self.code_size
+            )
+            self.net_.load_state_dict(
+                {name: torch.from_numpy(w) for name, w in weights.items()}
+            )
 
 
 def build(config, seed):
     return Autoencoder(
-        hidden_layer_sizes=tuple(config["hidden_layer_sizes"]),
-        max_iter=int(config["max_iter"]),
+        hidden=int(config["hidden"]),
+        code_size=int(config["code_size"]),
+        max_epochs=int(config["max_epochs"]),
         train_cap=int(config["train_cap"]),
         false_positive_target=float(config["false_positive_target"]),
         random_state=seed

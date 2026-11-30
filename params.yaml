@@ -37,8 +37,9 @@ train:
 
   # Autoencoder (anomaly detector, trained on benign flows only)
   autoencoder:
-    hidden_layer_sizes: [32, 8, 32]
-    max_iter: 200
+    hidden: 32                   # encoder 38 -> 32 -> 8, decoder 8 -> 32 -> 38
+    code_size: 8
+    max_epochs: 200
     train_cap: 200000            # benign flows used for training
     false_positive_target: 0.01  # share of held-out benign flows flagged
 

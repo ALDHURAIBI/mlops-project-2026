@@ -295,8 +295,8 @@ stages:
       size: 1590
     - path: src/models/autoencoder.py
       hash: md5
-      md5: 301b9c81805b23e5b541409008edec81
-      size: 2748
+      md5: be952d4ca9992c41699b26d08b323bba
+      size: 5925
     - path: src/models/base.py
       hash: md5
       md5: a6a404ce9932d71df76ebc5a0886a314
@@ -310,22 +310,20 @@ stages:
         prepare.seed: 42
         prepare.target: Label
         train.autoencoder:
-          hidden_layer_sizes:
-          - 32
-          - 8
-          - 32
-          max_iter: 200
+          hidden: 32
+          code_size: 8
+          max_epochs: 200
           train_cap: 200000
           false_positive_target: 0.01
     outs:
     - path: evaluation/autoencoder/validation_metrics.json
       hash: md5
-      md5: 2d2101997470ea0b3d58916215b7d65f
-      size: 247
+      md5: d071766d5bf042393f8e0fa200c0c779
+      size: 252
     - path: models/autoencoder
       hash: md5
-      md5: 1f650e76d0170b7da9eaa13157d88940.dir
-      size: 86099
+      md5: b2da150e28d5ac1eaf99c03957358ce9.dir
+      size: 16750
       nfiles: 2
   evaluate@dummy:
     cmd: python src/evaluate.py dummy
@@ -439,8 +437,8 @@ stages:
       nfiles: 5
     - path: models/autoencoder
       hash: md5
-      md5: 1f650e76d0170b7da9eaa13157d88940.dir
-      size: 86099
+      md5: b2da150e28d5ac1eaf99c03957358ce9.dir
+      size: 16750
       nfiles: 2
     - path: src/evaluate.py
       hash: md5
@@ -456,12 +454,12 @@ stages:
     outs:
     - path: evaluation/autoencoder/metrics.json
       hash: md5
-      md5: 190cd575d4ac8bd696c0f73cfa60ea50
+      md5: 7085201ab5b46d7992aab391427dadd8
       size: 383
     - path: evaluation/autoencoder/plots
       hash: md5
-      md5: e752133693233d0a9a7d860f5a93688b.dir
-      size: 87782
+      md5: 9b135b7546a9787e5e01853f91fe30b2.dir
+      size: 86413
       nfiles: 2
   drift@random_forest:
     cmd: python src/drift.py random_forest
@@ -538,8 +536,8 @@ stages:
       size: 832352170
     - path: models/autoencoder
       hash: md5
-      md5: 1f650e76d0170b7da9eaa13157d88940.dir
-      size: 86099
+      md5: b2da150e28d5ac1eaf99c03957358ce9.dir
+      size: 16750
       nfiles: 2
     - path: src/drift.py
       hash: md5
@@ -551,8 +549,8 @@ stages:
       size: 1590
     - path: src/models/autoencoder.py
       hash: md5
-      md5: 301b9c81805b23e5b541409008edec81
-      size: 2748
+      md5: be952d4ca9992c41699b26d08b323bba
+      size: 5925
     - path: src/models/base.py
       hash: md5
       md5: a6a404ce9932d71df76ebc5a0886a314
@@ -568,26 +566,24 @@ stages:
         prepare.seed: 42
         prepare.target: Label
         train.autoencoder:
-          hidden_layer_sizes:
-          - 32
-          - 8
-          - 32
-          max_iter: 200
+          hidden: 32
+          code_size: 8
+          max_epochs: 200
           train_cap: 200000
           false_positive_target: 0.01
     outs:
     - path: evaluation/autoencoder/drift/days.csv
       hash: md5
-      md5: 73c7230e9f95dba3785173620ae6dfdd
-      size: 3208
+      md5: b6269566ee0b53ce3ab8c85ea7d0b0c7
+      size: 3196
     - path: evaluation/autoencoder/drift/families.csv
       hash: md5
-      md5: 52186f6830cfb6e9c08bd2284a7f2332
-      size: 810
+      md5: 723a305affcc74d56c98f1c8ee8c9cf1
+      size: 795
     - path: evaluation/autoencoder/drift/summary.json
       hash: md5
-      md5: 6020a39bd4a720125839f5ae10868896
-      size: 404
+      md5: 3a92566c99441b2333d039d2b82f1406
+      size: 402
   package:
     cmd: python src/package.py
     deps:
