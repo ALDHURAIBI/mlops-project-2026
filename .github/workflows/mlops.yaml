@@ -97,17 +97,17 @@ jobs:
       - name: Restore DVC model
         run: |
           dvc pull package
-          ls -lh models/
+          ls -lh models/champion/
 
       # 8. Restore the registered BentoML model
       - name: Import BentoML model
         run: |
-          bentoml models import models/network_intrusion_classifier.bentomodel
+          bentoml models import models/champion/network_intrusion_classifier.bentomodel
           python - <<'PY'
           import json
           import bentoml
 
-          with open("models/model_info.json") as f:
+          with open("models/champion/bentoml_info.json") as f:
               info = json.load(f)
 
           model = bentoml.models.get(info["bentoml_model_tag"])

@@ -4,20 +4,20 @@ MLOps Project 2026 | Chapter 3.2
 
 Purpose
 -------
-Package the deployed model (params.yaml, deploy.model) for the
-BentoML service.
+Package the champion (models/champion, chosen by compare.py) for
+the BentoML service: the deployed model only changes when a
+challenger beats it.
 
 The model is registered in the BentoML Model Store and exported
 to an archive that GitHub Actions imports to build the Docker image.
 
 Inputs:
-    models/<deploy.model>/model.joblib
-    models/<deploy.model>/model_info.json
-    params.yaml
+    models/champion/model.joblib
+    models/champion/model_info.json
 
-Outputs:
-    models/network_intrusion_classifier.bentomodel
-    models/model_info.json
+Outputs (next to the champion):
+    models/champion/network_intrusion_classifier.bentomodel
+    models/champion/bentoml_info.json
 """
 
 from pathlib import Path
@@ -26,7 +26,6 @@ import json
 import bentoml
 import bentoml.sklearn
 import joblib
-import yaml
 
 
 # ============================================================
@@ -34,13 +33,7 @@ import yaml
 # ============================================================
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-MODELS_DIR = PROJECT_ROOT / "models"
-
-with open(PROJECT_ROOT / "params.yaml") as file:
-    params = yaml.safe_load(file)
-
-MODEL = params["deploy"]["model"]
-MODEL_DIR = MODELS_DIR / MODEL
+MODEL_DIR = PROJECT_ROOT / "models/champion"
 
 model = joblib.load(MODEL_DIR / "model.joblib")
 
@@ -79,7 +72,7 @@ print("BentoML model saved:", bento_model_tag)
 
 # Export the BentoML model to the DVC-tracked models directory.
 # This makes the model portable across machines.
-bento_export_path = MODELS_DIR / "network_intrusion_classifier.bentomodel"
+bento_export_path = MODEL_DIR / "network_intrusion_classifier.bentomodel"
 
 bentoml.models.export_model(
     bento_model_tag,
@@ -89,7 +82,7 @@ bentoml.models.export_model(
 print("BentoML model exported to:", bento_export_path)
 
 # Metadata read by GitHub Actions (exact BentoML tag).
-with open(MODELS_DIR / "model_info.json", "w") as file:
+with open(MODEL_DIR / "bentoml_info.json", "w") as file:
     json.dump({**model_info, "bentoml_model_tag": bento_model_tag}, file, indent=2)
 
 print("\nPackaging completed successfully!")

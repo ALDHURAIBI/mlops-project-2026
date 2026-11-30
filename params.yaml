@@ -2,8 +2,13 @@
 # ============================================================
 # MLOps Project 2026 - Network Intrusion Detection
 # ============================================================
-# Central configuration for reproducible ML experiments.
-# Later, DVC will track changes to these parameters.
+# Settings of the DVC pipeline (dvc.yaml).
+
+# Model trained, evaluated and deployed: src/models/<model>.py,
+# settings under train.<model>. Try another one without changing
+# this file: dvc exp run evaluate_challenger -S model=autoencoder, then
+# dvc exp show (package only accepts models the API can serve).
+model: random_forest
 
 # Data preparation configuration
 prepare:
@@ -14,10 +19,7 @@ prepare:
   validation_size: 0.20
   target: Label
 
-# Model training configuration
-# One section per model (definitions in src/models/). Every model
-# listed in dvc.yaml is trained, evaluated and, for some, replayed
-# on CIC-IDS2018; compare them with: dvc metrics show
+# Settings of each model (definitions in src/models/)
 train:
   # Dummy Classifier (lower bound)
   dummy:
@@ -42,8 +44,3 @@ train:
     max_epochs: 200
     train_cap: 200000            # benign flows used for training
     false_positive_target: 0.01  # share of held-out benign flows flagged
-
-# Model packaged in the BentoML service and deployed (src/package.py)
-deploy:
-  model: random_forest
-

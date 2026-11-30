@@ -1,0 +1,13 @@
+{
+  "challenger": {
+    "model": "Random Forest",
+    "mcc": 0.9950430657728819,
+    "recall": 0.999407231772377,
+    "false_positive_%": 0.04569966182250251
+  },
+  "champion": null,
+  "test_flows": 34510,
+  "comparable": true,
+  "promoted": true,
+  "reason": "no champion yet"
+}

@@ -1,3 +1,10 @@
+# Pipeline (dvc repro, or make challenge):
+#   prepare -> train -> evaluate_challenger -> compare -> evaluate_champion
+#                                                      -> package
+# train builds the challenger, the model chosen in params.yaml (model);
+# changing its file in src/models/ or its settings reruns it.
+# compare keeps the better of the challenger and the champion (the
+# model of main) in models/champion; package only packages the champion.
 stages:
   prepare:
     cmd: python src/prepare.py
@@ -9,60 +16,88 @@ stages:
     outs:
     - data/prepared
 
-  # One stage per model (train@random_forest, train@autoencoder...).
-  # A stage only depends on the file of its model: changing one
-  # model reruns the stages of that model only.
   train:
-    matrix:
-      model: [dummy, logistic_regression, random_forest, autoencoder]
-    cmd: python src/train.py ${item.model}
+    cmd: python src/train.py
     deps:
     - data/prepared
     - src/train.py
     - src/models/__init__.py
     - src/models/base.py
-    - src/models/${item.model}.py
+    - src/models/${model}.py
     params:
+    - model
     - prepare.seed
     - prepare.target
-    - train.${item.model}
+    - train.${model}
     outs:
-    - models/${item.model}
+    - models/challenger
     metrics:
-    - evaluation/${item.model}/validation_metrics.json:
+    - evaluation/challenger/validation_metrics.json:
         cache: false
 
-  evaluate:
-    matrix:
-      model: [dummy, logistic_regression, random_forest, autoencoder]
-    cmd: python src/evaluate.py ${item.model}
+  evaluate_challenger:
+    cmd: python src/evaluate.py challenger
     deps:
     - data/prepared
-    - models/${item.model}
+    - models/challenger
     - src/evaluate.py
     - src/models/__init__.py
     params:
     - prepare.target
     outs:
-    - evaluation/${item.model}/plots
+    - evaluation/challenger/plots
     metrics:
-    - evaluation/${item.model}/metrics.json:
+    - evaluation/challenger/metrics.json:
         cache: false
 
-  # Model packaged in the BentoML service (params.yaml, deploy.model).
+  # Challenger vs champion (models/champion on main), on the same
+  # test data. Always reruns, main can change; models/champion only
+  # changes when the challenger wins, so package rarely reruns.
+  compare:
+    cmd: python src/compare.py
+    deps:
+    - data/prepared
+    - models/challenger
+    - src/compare.py
+    params:
+    - prepare.target
+    always_changed: true
+    outs:
+    - models/champion/model.joblib
+    - models/champion/model_info.json
+    metrics:
+    - evaluation/compare.json:
+        cache: false
+
+  # Only reruns when the champion changes.
+  evaluate_champion:
+    cmd: python src/evaluate.py champion
+    deps:
+    - data/prepared
+    - models/champion/model.joblib
+    - models/champion/model_info.json
+    - src/evaluate.py
+    - src/models/__init__.py
+    params:
+    - prepare.target
+    outs:
+    - evaluation/champion/plots
+    metrics:
+    - evaluation/champion/metrics.json:
+        cache: false
+
+  # Champion served by the BentoML API, written next to it in
+  # models/champion/ (imported by GitHub Actions, mlops.yaml).
   package:
     cmd: python src/package.py
     deps:
-    - models/${deploy.model}
+    - models/champion/model.joblib
+    - models/champion/model_info.json
     - src/package.py
-    params:
-    - deploy
     outs:
-    - models/network_intrusion_classifier.bentomodel
-    - models/model_info.json
+    - models/champion/network_intrusion_classifier.bentomodel
+    - models/champion/bentoml_info.json
 
 plots:
-- evaluation/dummy/plots
-- evaluation/logistic_regression/plots
-- evaluation/random_forest/plots
-- evaluation/autoencoder/plots
+- evaluation/challenger/plots
+- evaluation/champion/plots
