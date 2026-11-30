@@ -1,0 +1,242 @@
+schema: '2.0'
+stages:
+  replay@dummy:
+    cmd: python replay.py dummy
+    deps:
+    - path: ../../data/prepared
+      hash: md5
+      md5: b7fac31c9a99f41eb5fc75e375e06eac.dir
+      size: 28427003
+      nfiles: 5
+    - path: ../../data/raw/NF-CICIDS2018-v3.parquet
+      hash: md5
+      md5: b0e1598b41abd82db42e4fbc150b7433
+      size: 832352170
+    - path: ../../src/models/__init__.py
+      hash: md5
+      md5: a9b39787bb75b6afd0c4213c35cbdc3f
+      size: 2359
+    - path: ../../src/models/base.py
+      hash: md5
+      md5: a6a404ce9932d71df76ebc5a0886a314
+      size: 1018
+    - path: ../../src/models/dummy.py
+      hash: md5
+      md5: bc575de09ffc0704536446e46971798e
+      size: 486
+    - path: replay.py
+      hash: md5
+      md5: dcfe1bb8671567511f74f45509bfaafa
+      size: 13732
+    params:
+      ../../params.yaml:
+        prepare.seed: 42
+        prepare.target: Label
+        train.dummy:
+          strategy: most_frequent
+      config.yaml:
+        explain_sample: 2000
+        min_flows_per_day: 10000
+        psi_alert: 0.25
+        psi_sample: 200000
+        retrain_cap: 1500000
+        sample_fraction: 0.2
+    outs:
+    - path: results/dummy/attributions.csv
+      hash: md5
+      md5: 892d754ff7f37a5c3d76e81e4bfc3b09
+      size: 4167
+    - path: results/dummy/days.csv
+      hash: md5
+      md5: 0a335b48d438342662b913d91269e56b
+      size: 1912
+    - path: results/dummy/families.csv
+      hash: md5
+      md5: 767dc9c07eeaa02c7711fda3d3e40ae6
+      size: 605
+    - path: results/dummy/summary.json
+      hash: md5
+      md5: f2a165b0a2a5032d55b5964b7faa17f2
+      size: 451
+  replay@logistic_regression:
+    cmd: python replay.py logistic_regression
+    deps:
+    - path: ../../data/prepared
+      hash: md5
+      md5: b7fac31c9a99f41eb5fc75e375e06eac.dir
+      size: 28427003
+      nfiles: 5
+    - path: ../../data/raw/NF-CICIDS2018-v3.parquet
+      hash: md5
+      md5: b0e1598b41abd82db42e4fbc150b7433
+      size: 832352170
+    - path: ../../src/models/__init__.py
+      hash: md5
+      md5: a9b39787bb75b6afd0c4213c35cbdc3f
+      size: 2359
+    - path: ../../src/models/base.py
+      hash: md5
+      md5: a6a404ce9932d71df76ebc5a0886a314
+      size: 1018
+    - path: ../../src/models/logistic_regression.py
+      hash: md5
+      md5: a2d3f7be51ea48215fa74784ae6ff7a6
+      size: 1178
+    - path: replay.py
+      hash: md5
+      md5: dcfe1bb8671567511f74f45509bfaafa
+      size: 13732
+    params:
+      ../../params.yaml:
+        prepare.seed: 42
+        prepare.target: Label
+        train.logistic_regression:
+          max_iter: 1000
+          class_weight: balanced
+      config.yaml:
+        explain_sample: 2000
+        min_flows_per_day: 10000
+        psi_alert: 0.25
+        psi_sample: 200000
+        retrain_cap: 1500000
+        sample_fraction: 0.2
+    outs:
+    - path: results/logistic_regression/attributions.csv
+      hash: md5
+      md5: 4c30281a3abee7a5e25c6f64b21d534e
+      size: 15573
+    - path: results/logistic_regression/days.csv
+      hash: md5
+      md5: a420179cf291916050e73800604e00fe
+      size: 3326
+    - path: results/logistic_regression/families.csv
+      hash: md5
+      md5: dbea8008c4ffbb65b3ea5e56d7a2a8ef
+      size: 934
+    - path: results/logistic_regression/summary.json
+      hash: md5
+      md5: 90bb56f63a2b3e710ed36b5649657831
+      size: 601
+  replay@random_forest:
+    cmd: python replay.py random_forest
+    deps:
+    - path: ../../data/prepared
+      hash: md5
+      md5: b7fac31c9a99f41eb5fc75e375e06eac.dir
+      size: 28427003
+      nfiles: 5
+    - path: ../../data/raw/NF-CICIDS2018-v3.parquet
+      hash: md5
+      md5: b0e1598b41abd82db42e4fbc150b7433
+      size: 832352170
+    - path: ../../src/models/__init__.py
+      hash: md5
+      md5: a9b39787bb75b6afd0c4213c35cbdc3f
+      size: 2359
+    - path: ../../src/models/base.py
+      hash: md5
+      md5: a6a404ce9932d71df76ebc5a0886a314
+      size: 1018
+    - path: ../../src/models/random_forest.py
+      hash: md5
+      md5: 175b00b5cb178c1049841cadecbd9582
+      size: 1287
+    - path: replay.py
+      hash: md5
+      md5: dcfe1bb8671567511f74f45509bfaafa
+      size: 13732
+    params:
+      ../../params.yaml:
+        prepare.seed: 42
+        prepare.target: Label
+        train.random_forest:
+          n_estimators: 150
+          max_depth: 16
+          min_samples_leaf: 3
+          class_weight: balanced_subsample
+      config.yaml:
+        explain_sample: 2000
+        min_flows_per_day: 10000
+        psi_alert: 0.25
+        psi_sample: 200000
+        retrain_cap: 1500000
+        sample_fraction: 0.2
+    outs:
+    - path: results/random_forest/attributions.csv
+      hash: md5
+      md5: bcc54595ec551f2c775348b4732a8c1d
+      size: 17148
+    - path: results/random_forest/days.csv
+      hash: md5
+      md5: 6067b707eba781df843b0061b6389bd5
+      size: 3263
+    - path: results/random_forest/families.csv
+      hash: md5
+      md5: 2289d78581fbfa6527cf97a4fecda65c
+      size: 799
+    - path: results/random_forest/summary.json
+      hash: md5
+      md5: 01b6b924c651eb50b5138e1f8805e0f3
+      size: 602
+  replay@autoencoder:
+    cmd: python replay.py autoencoder
+    deps:
+    - path: ../../data/prepared
+      hash: md5
+      md5: b7fac31c9a99f41eb5fc75e375e06eac.dir
+      size: 28427003
+      nfiles: 5
+    - path: ../../data/raw/NF-CICIDS2018-v3.parquet
+      hash: md5
+      md5: b0e1598b41abd82db42e4fbc150b7433
+      size: 832352170
+    - path: ../../src/models/__init__.py
+      hash: md5
+      md5: a9b39787bb75b6afd0c4213c35cbdc3f
+      size: 2359
+    - path: ../../src/models/autoencoder.py
+      hash: md5
+      md5: cc9091beaccee02a16ed5ce4084c3d9c
+      size: 6566
+    - path: ../../src/models/base.py
+      hash: md5
+      md5: a6a404ce9932d71df76ebc5a0886a314
+      size: 1018
+    - path: replay.py
+      hash: md5
+      md5: dcfe1bb8671567511f74f45509bfaafa
+      size: 13732
+    params:
+      ../../params.yaml:
+        prepare.seed: 42
+        prepare.target: Label
+        train.autoencoder:
+          hidden: 32
+          code_size: 8
+          max_epochs: 200
+          train_cap: 200000
+          false_positive_target: 0.01
+      config.yaml:
+        explain_sample: 2000
+        min_flows_per_day: 10000
+        psi_alert: 0.25
+        psi_sample: 200000
+        retrain_cap: 1500000
+        sample_fraction: 0.2
+    outs:
+    - path: results/autoencoder/attributions.csv
+      hash: md5
+      md5: 3cd8fb667b029fc8ed0791677a37d441
+      size: 16664
+    - path: results/autoencoder/days.csv
+      hash: md5
+      md5: b6269566ee0b53ce3ab8c85ea7d0b0c7
+      size: 3196
+    - path: results/autoencoder/families.csv
+      hash: md5
+      md5: 723a305affcc74d56c98f1c8ee8c9cf1
+      size: 795
+    - path: results/autoencoder/summary.json
+      hash: md5
+      md5: 911ba02de0d9bea27ab1b48b6b8c4ff4
+      size: 596

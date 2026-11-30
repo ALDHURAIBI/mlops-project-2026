@@ -1,0 +1,24 @@
+{
+  "unsw_test": {
+    "recall": 0.0,
+    "false_positive_%": 0.0,
+    "mcc": 0.0,
+    "flagged_%": 0.0,
+    "auc": 0.5
+  },
+  "days": 10,
+  "frozen": {
+    "mean_mcc": 0.0,
+    "mean_false_positive_%": 0.0
+  },
+  "retrained": {
+    "mean_mcc": 0.0,
+    "mean_mcc_new_family_days": 0.0,
+    "mean_false_positive_%": 0.0
+  },
+  "psi_vs_previous_day": {
+    "new_family_days": 7,
+    "alerts_on_new_family_days": 3,
+    "alerts_on_control_days": 0
+  }
+}

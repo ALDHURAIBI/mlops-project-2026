@@ -1,0 +1,41 @@
+# Replay of NF-CICIDS2018-v3 day by day, separate from the main
+# pipeline (make replay). One stage per model of config.yaml: it
+# trains the model, then replays it. A stage only reruns when its
+# model, its settings, the replay or the data change.
+vars:
+- config.yaml
+
+stages:
+  replay:
+    matrix:
+      model: ${models}
+    cmd: python replay.py ${item.model}
+    deps:
+    - replay.py
+    - ../../src/models/__init__.py
+    - ../../src/models/base.py
+    - ../../src/models/${item.model}.py
+    - ../../data/prepared
+    - ../../data/raw/NF-CICIDS2018-v3.parquet
+    params:
+    - ../../params.yaml:
+      - prepare.seed
+      - prepare.target
+      - train.${item.model}
+    - config.yaml:
+      - sample_fraction
+      - min_flows_per_day
+      - retrain_cap
+      - psi_sample
+      - psi_alert
+      - explain_sample
+    outs:
+    - results/${item.model}/days.csv:
+        cache: false
+    - results/${item.model}/families.csv:
+        cache: false
+    - results/${item.model}/attributions.csv:
+        cache: false
+    metrics:
+    - results/${item.model}/summary.json:
+        cache: false

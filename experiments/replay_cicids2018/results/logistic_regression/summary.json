@@ -1,0 +1,24 @@
+{
+  "unsw_test": {
+    "recall": 0.994665085951393,
+    "false_positive_%": 0.3107577003930171,
+    "mcc": 0.966677436253909,
+    "flagged_%": 5.157925239061142,
+    "auc": 0.9987645469807241
+  },
+  "days": 10,
+  "frozen": {
+    "mean_mcc": 0.021991481756386114,
+    "mean_false_positive_%": 56.94643898931129
+  },
+  "retrained": {
+    "mean_mcc": 0.21918735696899938,
+    "mean_mcc_new_family_days": 0.20516357182474035,
+    "mean_false_positive_%": 3.4512037617898046
+  },
+  "psi_vs_previous_day": {
+    "new_family_days": 7,
+    "alerts_on_new_family_days": 3,
+    "alerts_on_control_days": 0
+  }
+}

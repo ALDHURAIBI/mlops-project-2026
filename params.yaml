@@ -47,10 +47,3 @@ train:
 deploy:
   model: random_forest
 
-# Drift replay on NF-CICIDS2018-v3 (src/drift.py)
-drift:
-  sample_fraction: 0.20       # share of the 20 M CIC flows used
-  min_flows_per_day: 10000    # skip days with almost no traffic (27 Feb)
-  retrain_cap: 1500000        # max CIC flows used to retrain each night
-  psi_sample: 200000          # flows per reference for the PSI
-  psi_alert: 0.25             # drift alert when the highest feature PSI exceeds it
