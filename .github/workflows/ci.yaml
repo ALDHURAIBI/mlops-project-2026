@@ -3,6 +3,8 @@ name: CI - Checks
 # Runs on every pull request to main or dev (and again when its labels change).
 # - checks: lint, compile and pipeline validation. Can be made mandatory before merging
 #   (Settings -> Rules -> Rulesets -> Require status checks: "checks").
+# - pipeline: on PRs to main (and on demand), the committed DVC results match the code, and
+#   compare, rerun against the current main, keeps the same champion (models/champion).
 # - release-preview: on PRs to main only, comments which release merging it will create.
 
 on:
@@ -81,6 +83,88 @@ jobs:
             echo "| Compile sources (\`src/\`) | ${COMPILE} |"
             echo "| DVC pipeline (\`dvc dag\`) | ${DVC} |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  pipeline:
+    if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write    # authenticate to Google Cloud (DVC remote)
+
+    steps:
+      # 1. Download source code (whole history: compare reads the champion on main)
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 2. Set up Python
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # 3. Install project dependencies
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      # 4. Authenticate to Google Cloud (DVC remote), as in mlops.yaml
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: mlops-arwa-fall2026
+          workload_identity_provider: projects/704937435550/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+          service_account: google-service-account@mlops-arwa-fall2026.iam.gserviceaccount.com
+
+      # 5. Data and models of the pipeline (not the CIC data of the experiments)
+      - name: Pull pipeline data and models
+        run: |
+          dvc pull data/raw/NF-UNSW-NB15-v3.csv prepare train evaluate_challenger compare evaluate_champion package \
+            || { echo "::error::Files missing on the DVC remote: run dvc push."; exit 1; }
+
+      # 6. The committed results match the code, settings and data (nothing is recomputed)
+      - name: Check pipeline results are up to date
+        run: |
+          dvc status prepare train evaluate_challenger evaluate_champion package
+          dvc status -q prepare train evaluate_challenger evaluate_champion package \
+            || { echo "::error::Pipeline results are not up to date: run make, commit dvc.lock and evaluation/, then dvc push."; exit 1; }
+
+      # 7. Challenger vs champion of the current main, on the same test data:
+      #    compare must keep the champion that was committed
+      - name: Compare challenger with champion
+        run: |
+          dvc repro compare
+          git diff --exit-code dvc.lock evaluation/compare.json \
+            || { echo "::error::main changed since the pipeline was run: git fetch, make, commit, then dvc push."; exit 1; }
+
+      # 8. Challenger vs champion in the summary (always, even if a step failed)
+      - name: Write summary
+        if: always()
+        run: |
+          python - >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json
+          print("## Challenger vs champion (same test data)\n")
+          try:
+              r = json.load(open("evaluation/compare.json"))
+          except FileNotFoundError:
+              raise SystemExit(print("No comparison: an earlier step failed."))
+          print("| | Model | MCC | Recall | False positives |")
+          print("|---|---|---|---|---|")
+          for role in ("challenger", "champion"):
+              m = r[role]
+              if m is None:
+                  print(f"| {role} | none yet | | | |")
+              elif "mcc" not in m:
+                  print(f"| {role} | {m['model']} | not comparable | | |")
+              else:
+                  print(f"| {role} | {m['model']} | {m['mcc']:.4f} | {m['recall']:.4f} | {m['false_positive_%']:.3f} % |")
+          verdict = "Promoted" if r["promoted"] else "Not promoted"
+          print(f"\n**{verdict}**: {r['reason']} ({r['test_flows']} test flows).")
+          PY
 
   release-preview:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
