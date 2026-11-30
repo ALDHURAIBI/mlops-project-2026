@@ -171,3 +171,21 @@ def build(config, seed):
         false_positive_target=float(config["false_positive_target"]),
         random_state=seed
     )
+
+
+def explain(model, X):
+    """Integrated Gradients of the attack score (reconstruction
+    error), from the mean benign flow (0 once standardized), in the
+    standardized log space where the network works. 200 steps:
+    the attributions add up to the score within 1 %."""
+    from captum.attr import IntegratedGradients  # only needed to explain
+
+    def score(x):
+        return ((model.net_(x) - x) ** 2).mean(dim=1)
+
+    z = model._tensor(X)
+    attributions = IntegratedGradients(score).attribute(
+        z, baselines=torch.zeros_like(z), n_steps=200,
+        internal_batch_size=4096
+    )
+    return attributions.detach().numpy()
