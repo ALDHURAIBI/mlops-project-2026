@@ -13,8 +13,12 @@ beats it.
 
 The challenger wins when the API can serve it (predict_proba) and
 its test MCC is at least the champion's, or when there is no
-champion yet. When the two cannot be compared (a feature of the
-champion is missing from the test data), the champion stays.
+champion yet. Once the test data holds days labelled by the SOC
+(data/feedback/), it must do at least as well on the newest day
+(the new attack family) without losing more than compare.tolerance
+of MCC on the rest (UNSW and older days): SMART objective 4. When
+the two cannot be compared (a feature of the champion is missing
+from the test data), the champion stays.
 
 Usage: dvc repro (or python src/compare.py)
 CHAMPION_REF (environment variable, default origin/main): git
@@ -84,21 +88,32 @@ def load(files):
     return info, joblib.load(io.BytesIO(files["model.joblib"]))
 
 
+def rates(y, pred):
+    return {
+        "mcc": float(matthews_corrcoef(y, pred)),
+        "recall": float(pred[y == 1].mean()) if (y == 1).any() else None,
+        "false_positive_%": float(100 * pred[y == 0].mean()) if (y == 0).any() else None,
+    }
+
+
 def scores(model, info, test, y):
-    """MCC, recall and false positive rate on the test data, or None
-    when a feature of the model is missing from it."""
+    """MCC, recall and false positive rate on the whole test data and,
+    with SOC feedback, on its newest day and on the rest. None when a
+    feature of the model is missing from the test data."""
     if not set(info["feature_columns"]) <= set(test.columns):
         return None
     X = test[info["feature_columns"]].replace([np.inf, -np.inf], np.nan)
     pred = model.predict(X)
-    return {
-        "mcc": float(matthews_corrcoef(y, pred)),
-        "recall": float(pred[y == 1].mean()),
-        "false_positive_%": float(100 * pred[y == 0].mean()),
-    }
+    result = rates(y, pred)
+    days = sorted(set(test.get("source", [])) - {"unsw"})
+    if days:
+        newest = (test["source"] == days[-1]).to_numpy()
+        result["newest_day"] = {"day": days[-1], **rates(y[newest], pred[newest])}
+        result["rest"] = rates(y[~newest], pred[~newest])
+    return result
 
 
-def decide(challenger, champion, servable, has_champion):
+def decide(challenger, champion, servable, has_champion, tolerance=0.0):
     """(promoted, reason) from the scores of both models."""
     if not servable:
         return False, "the API cannot serve the challenger (no predict_proba)"
@@ -106,6 +121,13 @@ def decide(challenger, champion, servable, has_champion):
         return True, "no champion yet"
     if champion is None:
         return False, "not comparable: a feature of the champion is missing"
+    if "newest_day" in challenger:
+        new, old = challenger["newest_day"], challenger["rest"]
+        if new["mcc"] < champion["newest_day"]["mcc"]:
+            return False, f"MCC on {new['day']} below the champion's"
+        if old["mcc"] < champion["rest"]["mcc"] - tolerance:
+            return False, "loses MCC on the older data"
+        return True, f"MCC on {new['day']} at least the champion's, older data kept"
     if challenger["mcc"] >= champion["mcc"]:
         return True, "test MCC at least the champion's"
     return False, "test MCC below the champion's"
@@ -113,7 +135,8 @@ def decide(challenger, champion, servable, has_champion):
 
 def main():
     with open(PROJECT_ROOT / "params.yaml") as file:
-        target = yaml.safe_load(file)["prepare"]["target"]
+        params = yaml.safe_load(file)
+    target = params["prepare"]["target"]
 
     test = pd.read_csv(PROJECT_ROOT / "data/prepared/test.csv")
     y = test[target].astype(int).to_numpy()
@@ -133,7 +156,8 @@ def main():
     promoted, reason = decide(
         challenger, champion,
         servable=hasattr(challenger_model, "predict_proba"),
-        has_champion=champion_files is not None
+        has_champion=champion_files is not None,
+        tolerance=float(params["compare"]["tolerance"])
     )
     winner = challenger_files if promoted else champion_files
     if winner is None:

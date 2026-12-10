@@ -18,6 +18,13 @@ prepare:
   test_size: 0.20
   validation_size: 0.20
   target: Label
+  # Days labelled by the SOC (data/feedback/<day>.parquet): flows kept per day
+  feedback_per_day: 50000
+
+# Champion vs challenger (src/compare.py): MCC the challenger may lose on
+# the older data when it does better on the newest labelled day
+compare:
+  tolerance: 0.01
 
 # Settings of each model (definitions in src/models/)
 train:

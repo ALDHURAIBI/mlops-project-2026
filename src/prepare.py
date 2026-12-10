@@ -13,7 +13,8 @@ Steps:
 3. Convert the target into binary labels.
 4. Remove identifiers and potentially leaking features.
 5. Split data into train, validation and test datasets.
-6. Save prepared datasets for the training pipeline.
+6. Add the CIC days labelled by the SOC (data/feedback/).
+7. Save prepared datasets for the training pipeline.
 
 The script is designed to run independently from Jupyter.
 """
@@ -53,6 +54,8 @@ SAMPLE_FRACTION = float(config["sample_fraction"])
 TEST_SIZE = float(config["test_size"])
 VALIDATION_SIZE = float(config["validation_size"])
 TARGET = config["target"]
+FEEDBACK_PER_DAY = int(config["feedback_per_day"])
+FEEDBACK_DIR = PROJECT_ROOT / "data/feedback"
 
 print("Starting data preparation...")
 print("Dataset:", DATA_PATH)
@@ -225,81 +228,72 @@ print(f"\nSelected features: {len(feature_columns)}")
 # This reduces duplicate leakage, but it does not replace
 # a future chronological or session-based evaluation.
 
-groups = pd.util.hash_pandas_object(
-    X, index=False
-).to_numpy()
+def split(X, seed):
+    """Indices of train, validation and test, split by feature hash."""
+    groups = pd.util.hash_pandas_object(X, index=False).to_numpy()
+    train_val, test = next(GroupShuffleSplit(
+        n_splits=1, test_size=TEST_SIZE, random_state=seed
+    ).split(X, groups=groups))
+    inner_train, inner_val = next(GroupShuffleSplit(
+        n_splits=1, test_size=VALIDATION_SIZE, random_state=seed
+    ).split(X.iloc[train_val], groups=groups[train_val]))
+    train, val = train_val[inner_train], train_val[inner_val]
 
-outer_split = GroupShuffleSplit(
-    n_splits=1,
-    test_size=TEST_SIZE,
-    random_state=SEED
-)
+    # Verify that groups do not overlap across partitions.
+    assert set(groups[train]).isdisjoint(groups[val])
+    assert set(groups[train]).isdisjoint(groups[test])
+    assert set(groups[val]).isdisjoint(groups[test])
+    return {"train": train, "val": val, "test": test}
 
-train_val_idx, test_idx = next(
-    outer_split.split(X, y, groups=groups)
-)
 
-inner_split = GroupShuffleSplit(
-    n_splits=1,
-    test_size=VALIDATION_SIZE,
-    random_state=SEED
-)
-
-inner_train, inner_val = next(
-    inner_split.split(
-        X.iloc[train_val_idx],
-        y.iloc[train_val_idx],
-        groups=groups[train_val_idx]
-    )
-)
-
-train_idx = train_val_idx[inner_train]
-val_idx = train_val_idx[inner_val]
-
-# Verify that groups do not overlap across partitions.
-train_groups = set(groups[train_idx])
-val_groups = set(groups[val_idx])
-test_groups = set(groups[test_idx])
-
-assert train_groups.isdisjoint(val_groups)
-assert train_groups.isdisjoint(test_groups)
-assert val_groups.isdisjoint(test_groups)
+partitions = {
+    name: X.iloc[idx].assign(**{TARGET: y.iloc[idx].to_numpy()})
+    for name, idx in split(X, SEED).items()
+}
 
 # Verify all three datasets contain both classes.
-for name, idx in [
-    ("train", train_idx),
-    ("validation", val_idx),
-    ("test", test_idx)
-]:
-    if y.iloc[idx].nunique() != 2:
-        raise ValueError(
-            f"{name} partition contains only one class."
-        )
+for name, part in partitions.items():
+    if part[TARGET].nunique() != 2:
+        raise ValueError(f"{name} partition contains only one class.")
 
 
 # ============================================================
-# 6. SAVE PREPARED DATASETS
+# 6. DAYS LABELLED BY THE SOC (CONTINUAL LEARNING)
 # ============================================================
 
-# Save features and target together.
+# data/feedback/<day>.parquet: CIC days replayed through the API
+# and labelled by the SOC (exported by the SOC console). Each day
+# is split like the UNSW data; source = the day, so compare.py can
+# score the newest day apart. No file: the UNSW data only, and the
+# prepared files stay as they were.
+
+feedback_days = sorted(FEEDBACK_DIR.glob("*.parquet"))
+if feedback_days:
+    partitions = {name: part.assign(source="unsw") for name, part in partitions.items()}
+
+for path in feedback_days:
+    day = pd.read_parquet(path)
+    day = day.sample(min(FEEDBACK_PER_DAY, len(day)), random_state=SEED)
+    X_day = day[feature_columns].replace([np.inf, -np.inf], np.nan)
+    for name, idx in split(X_day, SEED).items():
+        partitions[name] = pd.concat([partitions[name], X_day.iloc[idx].assign(
+            **{TARGET: day[TARGET].iloc[idx].astype(int).to_numpy(), "source": path.stem}
+        )], ignore_index=True)
+    print(f"Feedback {path.stem}: {len(day):,} labelled flows")
+
+
+# ============================================================
+# 7. SAVE PREPARED DATASETS
+# ============================================================
+
+# Save features, target and source together.
 # train.py and evaluate.py will load these CSV files.
 
-for name, idx in [
-    ("train", train_idx),
-    ("val", val_idx),
-    ("test", test_idx)
-]:
-
-    dataset = X.iloc[idx].copy()
-    dataset[TARGET] = y.iloc[idx].to_numpy()
-
-    output_path = OUTPUT_DIR / f"{name}.csv"
-
-    dataset.to_csv(output_path, index=False)
-
+for name, part in partitions.items():
+    part.to_csv(OUTPUT_DIR / f"{name}.csv", index=False)
     print(
-        f"Saved {name}: {len(dataset):,} rows "
-        f"({dataset[TARGET].mean() * 100:.2f}% attacks)"
+        f"Saved {name}: {len(part):,} rows "
+        f"({part[TARGET].mean() * 100:.2f}% attacks)"
     )
 
 # Save feature column order.
@@ -312,12 +306,15 @@ metadata = {
     "original_rows": total_rows,
     "sample_rows": len(df),
     "feature_count": len(feature_columns),
-    "train_rows": len(train_idx),
-    "validation_rows": len(val_idx),
-    "test_rows": len(test_idx),
+    "train_rows": len(partitions["train"]),
+    "validation_rows": len(partitions["val"]),
+    "test_rows": len(partitions["test"]),
     "seed": SEED,
     "split_method": "GroupShuffleSplit on feature hashes"
 }
+
+if feedback_days:
+    metadata["feedback_days"] = [p.stem for p in feedback_days]
 
 with open(OUTPUT_DIR / "metadata.json", "w") as file:
     json.dump(metadata, file, indent=2)

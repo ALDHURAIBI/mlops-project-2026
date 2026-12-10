@@ -24,3 +24,19 @@ def test_model_the_api_cannot_serve_is_never_promoted():
 def test_champion_stays_when_not_comparable():
     promoted, reason = decide(GOOD, None, servable=True, has_champion=True)
     assert not promoted and "not comparable" in reason
+
+
+def with_days(newest, rest):
+    return {"mcc": 0.5, "newest_day": {"day": "2018-02-15", "mcc": newest},
+            "rest": {"mcc": rest}}
+
+
+def test_with_feedback_the_newest_day_decides():
+    champion = with_days(newest=0.2, rest=0.95)
+    assert decide(with_days(0.8, 0.945), champion, True, True, tolerance=0.01)[0]
+    assert not decide(with_days(0.1, 0.99), champion, True, True, tolerance=0.01)[0]
+
+
+def test_forgetting_the_older_data_is_not_allowed():
+    promoted, reason = decide(with_days(0.9, 0.80), with_days(0.2, 0.95), True, True, 0.01)
+    assert not promoted and "older" in reason

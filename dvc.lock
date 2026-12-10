@@ -3,14 +3,19 @@ stages:
   prepare:
     cmd: python src/prepare.py
     deps:
+    - path: data/feedback
+      hash: md5
+      md5: d751713988987e9331980363e24189ce.dir
+      size: 0
+      nfiles: 0
     - path: data/raw/NF-UNSW-NB15-v3.csv
       hash: md5
       md5: 9078329ea6d49b591e4636a24cc99f1a
       size: 577360958
     - path: src/prepare.py
       hash: md5
-      md5: 015ed56c5c74296bae76aef875a0b74b
-      size: 8420
+      md5: 876e2bbddd7725e1920cb61e2a35a870
+      size: 9651
     params:
       params.yaml:
         prepare:
@@ -20,6 +25,7 @@ stages:
           test_size: 0.2
           validation_size: 0.2
           target: Label
+          feedback_per_day: 50000
     outs:
     - path: data/prepared
       hash: md5
@@ -631,10 +637,12 @@ stages:
       nfiles: 3
     - path: src/compare.py
       hash: md5
-      md5: 6874049330c82662379501b95569279f
-      size: 5889
+      md5: afc3f68f2fcb993e030f866c9bb7d18b
+      size: 7118
     params:
       params.yaml:
+        compare:
+          tolerance: 0.01
         prepare.target: Label
     outs:
     - path: evaluation/compare.json

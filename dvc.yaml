@@ -10,6 +10,7 @@ stages:
     cmd: python src/prepare.py
     deps:
     - data/raw/NF-UNSW-NB15-v3.csv
+    - data/feedback
     - src/prepare.py
     params:
     - prepare
@@ -62,6 +63,7 @@ stages:
     - src/compare.py
     params:
     - prepare.target
+    - compare
     always_changed: true
     outs:
     - models/champion/model.joblib
