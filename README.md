@@ -32,6 +32,22 @@ dvc exp run evaluate_challenger -S model=autoencoder  # try another model, witho
 dvc exp show                                          # compare the runs
 ```
 
+## Continual learning
+
+The SOC console ([ids-soc-dashboard](https://github.com/ALDHURAIBI/ids-soc-dashboard)) replays CIC days through the
+API and exports each day once labelled (`<day>.parquet`: features, `Label`, `Attack`). Copy them to `data/feedback/`,
+then:
+
+```bash
+make retrain      # dvc add data/feedback, then dvc repro
+```
+
+`prepare` adds each labelled day to the train / validation / test data (`prepare.feedback_per_day` flows per day,
+column `source`). `compare` then promotes the challenger only if its MCC on the newest labelled day (the new attack
+family) is at least the champion's and it loses at most `compare.tolerance` of MCC on the rest (UNSW and older days).
+Commit `data/feedback.dvc`, `dvc.lock` and `evaluation/`, `dvc push`, and open the pull request: its CI summary shows the
+comparison, and merging it with a release label deploys the new champion.
+
 ## Experiments
 
 Each experiment has its own `dvc.yaml`, separate from the main pipeline:
