@@ -38,7 +38,11 @@ Each experiment has its own `dvc.yaml`, separate from the main pipeline:
 
 - `experiments/replay_cicids2018/`: NF-CICIDS2018-v3 replayed day by day, model frozen vs retrained every night, for
   the models listed in its `config.yaml` (random forest about 5 min). Results in `results/<model>/`, plotted by
-  notebooks 02 and 03; `attributions.csv` holds the mean attribution of each feature per day (attribution drift).
+  notebooks 02 and 03; `attributions.csv` holds the mean attribution of each feature per day. Three versions of each
+  model: `frozen`, `retrained` every night, and `on_alert`, retrained only after a drift alert (PSI or attribution
+  drift vs the previous day above `psi_alert` / `attribution_alert`; the attribution drift compares the same model on
+  both days). `summary.json` counts the alerts of each signal on the days with a new attack family and on the control
+  day, and the retrainings and MCC of each policy.
 
 ## Explanations
 
