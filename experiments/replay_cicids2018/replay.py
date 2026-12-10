@@ -91,6 +91,7 @@ RETRAIN_CAP = int(config["retrain_cap"])
 PSI_SAMPLE = int(config["psi_sample"])
 PSI_ALERT = float(config["psi_alert"])
 EXPLAIN_SAMPLE = int(config["explain_sample"])
+ATTRIBUTION_ALERT = float(config["attribution_alert"])
 
 with open(PREPARED_DIR / "feature_columns.json") as file:
     FEATURES = json.load(file)
@@ -203,7 +204,7 @@ print(f"UNSW flows for retraining: {len(unsw):,}")
 
 
 # ============================================================
-# 4. REPLAY DAY BY DAY
+# 4. METRICS AND DRIFT SIGNALS
 # ============================================================
 
 def rates(y, pred, score):
@@ -222,99 +223,6 @@ def rates(y, pred, score):
         "auc": roc_auc_score(y, score) if both else np.nan,
     }
 
-
-# The frozen model on the UNSW test data of prepare.py, as
-# evaluate.py does for the deployed model.
-test_df = pd.read_csv(PREPARED_DIR / "test.csv")
-X_test = test_df[FEATURES].replace([np.inf, -np.inf], np.nan)
-unsw_test = {
-    k: float(v)
-    for k, v in rates(
-        test_df[TARGET].astype(int).to_numpy(),
-        frozen.predict(X_test),
-        attack_score(frozen, X_test)
-    ).items()
-}
-print(f"UNSW test MCC: {unsw_test['mcc']:.3f}")
-
-results, families, attributions = [], [], []
-
-for i, day in enumerate(DAYS):
-
-    d = df[df["day"] == day]
-    y = d["y"].to_numpy()
-
-    pred_frozen = frozen.predict(d[FEATURES])
-    score_frozen = attack_score(frozen, d[FEATURES])
-    retrained = frozen
-    pred_retrained, score_retrained = pred_frozen, score_frozen
-
-    if i > 0:
-        history = df[df["day"].isin(DAYS[:i])]
-        if len(history) > RETRAIN_CAP:
-            history = history.sample(RETRAIN_CAP, random_state=SEED)
-        history = pd.concat(
-            [unsw[FEATURES + ["y"]], history[FEATURES + ["y"]]],
-            ignore_index=True
-        )
-        retrained = build_model(MODEL, TRAIN_CONFIG, SEED).fit(
-            history[FEATURES], history["y"]
-        )
-        pred_retrained = retrained.predict(d[FEATURES])
-        score_retrained = attack_score(retrained, d[FEATURES])
-
-    row = {"day": day, "flows": len(d), "attack_%": 100 * y.mean()}
-    row.update({
-        f"frozen_{k}": v
-        for k, v in rates(y, pred_frozen, score_frozen).items()
-    })
-    row.update({
-        f"retrained_{k}": v
-        for k, v in rates(y, pred_retrained, score_retrained).items()
-    })
-    results.append(row)
-
-    attacks = d.assign(
-        frozen=pred_frozen, retrained=pred_retrained
-    )[y == 1]
-    for family, g in attacks.groupby("family"):
-        families.append({
-            "day": day,
-            "family": family,
-            "flows": len(g),
-            "recall_frozen": g["frozen"].mean(),
-            "recall_retrained": g["retrained"].mean(),
-        })
-
-    # How much each feature weighs in the scores of the day: mean
-    # absolute attribution over a sample of the flows.
-    explained = d[FEATURES].sample(
-        min(EXPLAIN_SAMPLE, len(d)), random_state=SEED
-    )
-    for version, model in (("frozen", frozen), ("retrained", retrained)):
-        attributions.append({
-            "day": day,
-            "version": version,
-            **explain(MODEL, model, explained).abs().mean().to_dict(),
-        })
-
-    print(
-        f"{day:%d %b}: MCC frozen {row['frozen_mcc']:.2f}, "
-        f"retrained {row['retrained_mcc']:.2f}",
-        flush=True
-    )
-
-results = pd.DataFrame(results)
-families = pd.DataFrame(families)
-attributions = pd.DataFrame(attributions)
-
-
-# ============================================================
-# 5. DRIFT SIGNAL WITHOUT LABELS (PSI)
-# ============================================================
-
-# Highest feature PSI between the traffic of the day and
-# two references: the UNSW training data and the previous day.
 
 def psi(ref, cur, bins=10, eps=1e-4):
     """Population Stability Index of one feature, bins = deciles of the reference."""
@@ -335,47 +243,176 @@ def max_psi(ref, cur):
     return values.max(), values.idxmax()
 
 
-def sample(d):
-    return d.sample(min(PSI_SAMPLE, len(d)), random_state=SEED)
+def sample(d, n):
+    return d.sample(min(n, len(d)), random_state=SEED)
 
 
-drift = []
+def mean_attribution(model, X):
+    """Mean absolute attribution of each feature over the flows X:
+    how much each feature weighs in the scores of the window."""
+    return explain(MODEL, model, X).abs().mean()
+
+
+def distance(a, b):
+    """Total variation distance (0 to 1) between two attribution
+    profiles, each normalised to a share of its total."""
+    a = a / a.sum() if a.sum() > 0 else a
+    b = b / b.sum() if b.sum() > 0 else b
+    return float(0.5 * (a - b).abs().sum())
+
+
+# The frozen model on the UNSW test data of prepare.py, as
+# evaluate.py does for the deployed model.
+test_df = pd.read_csv(PREPARED_DIR / "test.csv")
+X_test = test_df[FEATURES].replace([np.inf, -np.inf], np.nan)
+unsw_test = {
+    k: float(v)
+    for k, v in rates(
+        test_df[TARGET].astype(int).to_numpy(),
+        frozen.predict(X_test),
+        attack_score(frozen, X_test)
+    ).items()
+}
+print(f"UNSW test MCC: {unsw_test['mcc']:.3f}")
+
+
+# ============================================================
+# 5. REPLAY DAY BY DAY
+# ============================================================
+
+# Three versions of the model:
+# - frozen: never updated;
+# - retrained: retrained every night on all labels received;
+# - on_alert: retrained on the same labels, but only on the night
+#   after a drift alert (iteration 2). Same data and seed as the
+#   retrained model of that night, so it is the same model.
+#
+# Drift alert of a day, without labels: the attribution drift of
+# the deployed on_alert model (this day vs the previous one, same
+# model) or the highest feature PSI vs the previous day is above
+# its threshold. The previous window of the first CIC day is the
+# UNSW data.
+
+results, families, attributions = [], [], []
+on_alert, alert, retrains_on_alert = frozen, False, 0
+previous = unsw[FEATURES]
 
 for i, day in enumerate(DAYS):
 
-    today = df[df["day"] == day]
-    seen = set(df.loc[df["day"].isin(DAYS[:i]) & (df["y"] == 1), "family"])
+    d = df[df["day"] == day]
+    y = d["y"].to_numpy()
+    X = d[FEATURES]
 
-    row = {
-        "day": day,
-        "new_family": bool(
-            set(today.loc[today["y"] == 1, "family"]) - seen
-        ),
-    }
-    row["psi_vs_unsw"], row["top_feature_unsw"] = max_psi(
-        sample(unsw), today
-    )
+    retrained = frozen
     if i > 0:
-        previous = df[df["day"] == DAYS[i - 1]]
-        (row["psi_vs_previous_day"],
-         row["top_feature_previous_day"]) = max_psi(sample(previous), today)
+        history = df[df["day"].isin(DAYS[:i])]
+        if len(history) > RETRAIN_CAP:
+            history = history.sample(RETRAIN_CAP, random_state=SEED)
+        history = pd.concat(
+            [unsw[FEATURES + ["y"]], history[FEATURES + ["y"]]],
+            ignore_index=True
+        )
+        retrained = build_model(MODEL, TRAIN_CONFIG, SEED).fit(
+            history[FEATURES], history["y"]
+        )
+    # The alert of yesterday triggered a retraining last night.
+    retrained_tonight = i > 0 and alert
+    if retrained_tonight:
+        on_alert = retrained
+        retrains_on_alert += 1
 
-    drift.append(row)
+    row = {"day": day, "flows": len(d), "attack_%": 100 * y.mean()}
+    predictions = {}
+    for version, model in (
+        ("frozen", frozen), ("retrained", retrained), ("on_alert", on_alert)
+    ):
+        predictions[version] = model.predict(X)
+        row.update({
+            f"{version}_{k}": v for k, v in rates(
+                y, predictions[version], attack_score(model, X)
+            ).items()
+        })
+    row["on_alert_retrained_last_night"] = retrained_tonight
 
-drift = pd.DataFrame(drift)
+    # Label-free signals, against the previous window.
+    row["psi_vs_unsw"], row["top_feature_unsw"] = max_psi(
+        sample(unsw, PSI_SAMPLE), d
+    )
+    row["psi_vs_previous_day"], row["top_feature_previous_day"] = max_psi(
+        sample(previous, PSI_SAMPLE), d
+    )
+    # Attribution drift: the same model on this window and on the
+    # previous one (explain_sample flows of each). A model shared by
+    # two versions is only explained once.
+    explained = sample(X, EXPLAIN_SAMPLE)
+    explained_before = sample(previous, EXPLAIN_SAMPLE)
+    profiles = {}
+    for version, model in (
+        ("frozen", frozen), ("retrained", retrained), ("on_alert", on_alert)
+    ):
+        if id(model) not in profiles:
+            profiles[id(model)] = (
+                mean_attribution(model, explained),
+                mean_attribution(model, explained_before),
+            )
+        now, before = profiles[id(model)]
+        row[f"{version}_attribution_drift"] = distance(now, before)
+    alert = bool(
+        row["on_alert_attribution_drift"] > ATTRIBUTION_ALERT
+        or row["psi_vs_previous_day"] > PSI_ALERT
+    )
+    row["drift_alert"] = alert
+    results.append(row)
+
+    attacks = d.assign(**predictions)[y == 1]
+    for family, g in attacks.groupby("family"):
+        families.append({
+            "day": day,
+            "family": family,
+            "flows": len(g),
+            "recall_frozen": g["frozen"].mean(),
+            "recall_retrained": g["retrained"].mean(),
+            "recall_on_alert": g["on_alert"].mean(),
+        })
+
+    for version, model in (("frozen", frozen), ("retrained", retrained)):
+        attributions.append({
+            "day": day,
+            "version": version,
+            **profiles[id(model)][0].to_dict(),
+        })
+
+    previous = X
+    print(
+        f"{day:%d %b}: MCC frozen {row['frozen_mcc']:.2f}, "
+        f"retrained {row['retrained_mcc']:.2f}, "
+        f"on alert {row['on_alert_mcc']:.2f}"
+        + (" | drift alert" if alert else ""),
+        flush=True
+    )
+
+days = pd.DataFrame(results)
+families = pd.DataFrame(families)
+attributions = pd.DataFrame(attributions)
 
 
 # ============================================================
 # 6. SAVE RESULTS
 # ============================================================
 
+seen = set()
+new_family = []
+for day in days["day"]:
+    today = set(df.loc[(df["day"] == day) & (df["y"] == 1), "family"])
+    new_family.append(bool(today - seen))
+    seen |= today
+days.insert(3, "new_family", new_family)
+
 day_kind = (
     df[df["y"] == 1]
     .groupby("day")["family"]
     .agg(lambda s: " + ".join(sorted({kind(f) for f in s})))
 )
-
-days = results.merge(drift, on="day")
 days["attacks"] = [day_kind.get(d, "no attack") for d in days["day"]]
 days["day"] = days["day"].dt.strftime("%Y-%m-%d")
 days.to_csv(OUTPUT_DIR / "days.csv", index=False)
@@ -393,30 +430,52 @@ later = days.iloc[1:]
 new_days = later[later["new_family"]]
 control = later[later["attacks"] == "no attack"]
 
+
+def alerts(column, threshold):
+    """Alerts of a signal on the days with a new attack family
+    (wanted) and on the control day without attack (false)."""
+    return {
+        "threshold": threshold,
+        "alerts_on_new_family_days": int((new_days[column] > threshold).sum()),
+        "alerts_on_control_days": int((control[column] > threshold).sum()),
+    }
+
+
+def policy(version, retrains):
+    return {
+        "retrains": retrains,
+        "mean_mcc": float(later[f"{version}_mcc"].mean()),
+        "mean_mcc_new_family_days": float(new_days[f"{version}_mcc"].mean()),
+        "mean_false_positive_%": float(
+            later[f"{version}_false_positive_%"].mean()
+        ),
+    }
+
+
 summary = {
     "unsw_test": unsw_test,
     "days": len(days),
+    "new_family_days": len(new_days),
     "frozen": {
         "mean_mcc": float(days["frozen_mcc"].mean()),
         "mean_false_positive_%": float(
             days["frozen_false_positive_%"].mean()
         ),
     },
-    "retrained": {
-        "mean_mcc": float(later["retrained_mcc"].mean()),
-        "mean_mcc_new_family_days": float(new_days["retrained_mcc"].mean()),
-        "mean_false_positive_%": float(
-            later["retrained_false_positive_%"].mean()
+    "retrained": policy("retrained", len(days) - 1),
+    "on_alert": policy("on_alert", retrains_on_alert),
+    "signals": {
+        "psi_vs_previous_day": alerts("psi_vs_previous_day", PSI_ALERT),
+        "attribution_drift_frozen": alerts(
+            "frozen_attribution_drift", ATTRIBUTION_ALERT
         ),
-    },
-    "psi_vs_previous_day": {
-        "new_family_days": len(new_days),
-        "alerts_on_new_family_days": int(
-            (new_days["psi_vs_previous_day"] > PSI_ALERT).sum()
+        "attribution_drift_retrained": alerts(
+            "retrained_attribution_drift", ATTRIBUTION_ALERT
         ),
-        "alerts_on_control_days": int(
-            (control["psi_vs_previous_day"] > PSI_ALERT).sum()
-        ),
+        "drift_alert_on_alert": {
+            "alerts_on_new_family_days": int(new_days["drift_alert"].sum()),
+            "alerts_on_control_days": int(control["drift_alert"].sum()),
+        },
     },
 }
 
