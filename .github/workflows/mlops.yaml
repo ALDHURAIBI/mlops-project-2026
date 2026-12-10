@@ -208,6 +208,7 @@ jobs:
 
       # Promote only after successful tests
       - name: Promote candidate to production
+        if: github.ref == 'refs/heads/main'
         run: |
           gcloud run services update-traffic ids-api \
             --to-revisions="${{ steps.deploy.outputs.revision }}=100" \
