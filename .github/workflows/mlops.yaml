@@ -3,7 +3,9 @@ name: MLOps - Build and Publish Docker
 
 # On every merge into main: build the BentoML service and publish the Docker image.
 # If the merged pull request has a release:major / release:minor / release:patch label,
-# also tag the image with the new version, create the GitHub release and comment on the PR.
+# also tag the image with the new version, create the GitHub release, deploy it to the
+# GKE cluster (when the repository variables GKE_CLUSTER and GKE_LOCATION are set)
+# and comment on the PR.
 
 on:
   push:
@@ -171,7 +173,27 @@ jobs:
             --title "$TITLE" \
             --generate-notes
 
-      # 15. Comment on the merged PR with what was published
+      # 15. Deploy the release to Kubernetes (GKE), only once the cluster is set up:
+      #     Settings -> Secrets and variables -> Actions -> Variables: GKE_CLUSTER, GKE_LOCATION
+      - name: Get GKE credentials
+        if: steps.version.outputs.version != '' && vars.GKE_CLUSTER != ''
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ vars.GKE_CLUSTER }}
+          location: ${{ vars.GKE_LOCATION }}
+
+      - name: Deploy to Kubernetes
+        if: steps.version.outputs.version != '' && vars.GKE_CLUSTER != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          IMAGE_BASE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}"
+
+          kubectl apply -f kubernetes/
+          kubectl set image deployment/ids-api ids-api="${IMAGE_BASE}:${VERSION}"
+          kubectl rollout status deployment/ids-api --timeout=300s
+
+      # 16. Comment on the merged PR with what was published
       - name: Comment on pull request
         if: steps.version.outputs.version != ''
         env:
