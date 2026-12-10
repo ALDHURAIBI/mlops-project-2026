@@ -157,6 +157,12 @@ jobs:
           docker push --all-tags "$IMAGE_BASE"
           docker image ls "$IMAGE_BASE" --format 'Published image: {{.Repository}}:{{.Tag}}'
 
+      # Restore test data and generate API test samples
+      - name: Prepare API test samples
+        run: |
+          dvc pull data/prepared
+          python tests/generate_test_samples.py
+
       # Deploy candidate without production traffic
       - name: Deploy candidate revision
         id: deploy
