@@ -157,6 +157,29 @@ jobs:
           docker push --all-tags "$IMAGE_BASE"
           docker image ls "$IMAGE_BASE" --format 'Published image: {{.Repository}}:{{.Tag}}'
 
+      # Deploy the new image to Cloud Run
+      - name: Deploy to Cloud Run
+        run: |
+          IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:${GITHUB_SHA}"
+
+          gcloud run services update ids-api \
+            --image "$IMAGE_URI" \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --quiet
+
+      # Verify the deployed service
+      - name: Verify Cloud Run service
+        run: |
+          SERVICE_URL=$(gcloud run services describe ids-api \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --format="value(status.url)")
+
+          curl --fail --retry 5 --retry-delay 5 \
+            "$SERVICE_URL/readyz"
+
+
       # 14. Create the GitHub release (only if a version was found)
       - name: Create GitHub release
         if: steps.version.outputs.version != ''
