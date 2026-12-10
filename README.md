@@ -63,10 +63,35 @@ dvc metrics show  # all results, including each replayed model on the UNSW test 
 
 Only what changed is rerun. Without `make` (Windows): `dvc repro`, and `dvc repro experiments/replay_cicids2018/dvc.yaml`.
 
-## API and CI
+## API
+
+The champion is served by BentoML (`src/serve.py`). Three endpoints, all `POST` with JSON, a flow being a dict of the
+model features (`null` for a missing value):
+
+| Endpoint | Body | Answer |
+|---|---|---|
+| `/predict` | `{"flows": [...]}` | `model_version`, `attack` (0/1) and `probability` of each flow |
+| `/explain` | `{"flows": [...]}` | `contributions`: SHAP value of each feature for each flow |
+| `/info` | `{}` | `model_version`, `model`, `features`, `reference` (training profile for the drift monitoring) |
+
+`/predict` never computes explanations, so it stays fast; the SOC console
+([ids-soc-dashboard](https://github.com/ALDHURAIBI/ids-soc-dashboard)) asks `/explain` for the alerts an analyst opens,
+and for a sample of each day (attribution drift). `reference` is written by `train.py` (`reference.json`, see
+`src/reference.py`) and follows the model to the champion.
 
 ```bash
-cd src && bentoml serve serve:NetworkIntrusionService    # POST /predict on port 3000
+bentoml models import models/champion/network_intrusion_classifier.bentomodel
+cd src && bentoml serve serve:NetworkIntrusionService    # http://localhost:3000
+curl -X POST localhost:3000/info -H 'content-type: application/json' -d '{}'
+```
+
+In the cloud the API runs on GKE (`kubernetes/`, internal service `ids-api`); a release deploys it once the repository
+variables `GKE_CLUSTER` and `GKE_LOCATION` are set.
+
+## Tests and CI
+
+```bash
+pytest          # models, comparison, reference profile, API (small model in a temporary BentoML store)
 ```
 
 Work on a branch, open a pull request to `dev`, then from `dev` to `main`. Before a pull request, run `make`,
