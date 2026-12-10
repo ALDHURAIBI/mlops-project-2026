@@ -7,18 +7,42 @@
     "auc": 0.9987645469807241
   },
   "days": 10,
+  "new_family_days": 7,
   "frozen": {
     "mean_mcc": 0.021991481756386114,
     "mean_false_positive_%": 56.94643898931129
   },
   "retrained": {
+    "retrains": 9,
     "mean_mcc": 0.21918735696899938,
     "mean_mcc_new_family_days": 0.20516357182474035,
     "mean_false_positive_%": 3.4512037617898046
   },
-  "psi_vs_previous_day": {
-    "new_family_days": 7,
-    "alerts_on_new_family_days": 3,
-    "alerts_on_control_days": 0
+  "on_alert": {
+    "retrains": 5,
+    "mean_mcc": 0.22052525638604137,
+    "mean_mcc_new_family_days": 0.20417257494221802,
+    "mean_false_positive_%": 3.368204621801514
+  },
+  "signals": {
+    "psi_vs_previous_day": {
+      "threshold": 0.25,
+      "alerts_on_new_family_days": 3,
+      "alerts_on_control_days": 0
+    },
+    "attribution_drift_frozen": {
+      "threshold": 0.1,
+      "alerts_on_new_family_days": 4,
+      "alerts_on_control_days": 0
+    },
+    "attribution_drift_retrained": {
+      "threshold": 0.1,
+      "alerts_on_new_family_days": 3,
+      "alerts_on_control_days": 0
+    },
+    "drift_alert_on_alert": {
+      "alerts_on_new_family_days": 4,
+      "alerts_on_control_days": 0
+    }
   }
 }
