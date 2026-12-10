@@ -157,28 +157,57 @@ jobs:
           docker push --all-tags "$IMAGE_BASE"
           docker image ls "$IMAGE_BASE" --format 'Published image: {{.Repository}}:{{.Tag}}'
 
-      # Deploy the new image to Cloud Run
-      - name: Deploy to Cloud Run
+      # Deploy candidate without production traffic
+      - name: Deploy candidate revision
+        id: deploy
         run: |
           IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:${GITHUB_SHA}"
+          TAG="candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 
           gcloud run services update ids-api \
             --image "$IMAGE_URI" \
             --region "$REGION" \
             --project "$PROJECT_ID" \
+            --no-traffic \
+            --tag "$TAG" \
             --quiet
 
-      # Verify the deployed service
-      - name: Verify Cloud Run service
-        run: |
-          SERVICE_URL=$(gcloud run services describe ids-api \
+          SERVICE=$(gcloud run services describe ids-api \
             --region "$REGION" \
             --project "$PROJECT_ID" \
-            --format="value(status.url)")
+            --format=json)
 
+          URL=$(echo "$SERVICE" | jq -er \
+            --arg tag "$TAG" \
+            '.status.traffic[] | select(.tag == $tag) | .url')
+
+          REVISION=$(echo "$SERVICE" | jq -er \
+            --arg tag "$TAG" \
+            '.status.traffic[] | select(.tag == $tag) | .revisionName')
+
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
+
+      # Verify candidate health
+      - name: Health check
+        run: |
           curl --fail --retry 5 --retry-delay 5 \
-            "$SERVICE_URL/readyz"
+            "${{ steps.deploy.outputs.url }}/readyz"
 
+      # Verify candidate predictions
+      - name: Test predictions
+        run: |
+          python tests/test_cloud_api.py \
+            "${{ steps.deploy.outputs.url }}"
+
+      # Promote only after successful tests
+      - name: Promote candidate to production
+        run: |
+          gcloud run services update-traffic ids-api \
+            --to-revisions="${{ steps.deploy.outputs.revision }}=100" \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --quiet
 
       # 14. Create the GitHub release (only if a version was found)
       - name: Create GitHub release
