@@ -130,7 +130,7 @@ jobs:
       # 5. Data and models of the pipeline (not the CIC data of the experiments)
       - name: Pull pipeline data and models
         run: |
-          dvc pull data/raw/NF-UNSW-NB15-v3.csv prepare train evaluate_challenger compare evaluate_champion package \
+          dvc pull data/raw/NF-UNSW-NB15-v3.csv data/feedback prepare train evaluate_challenger compare evaluate_champion package \
             || { echo "::error::Files missing on the DVC remote: run dvc push."; exit 1; }
 
       # 6. The committed results match the code, settings and data (nothing is recomputed)
