@@ -46,10 +46,14 @@ stages:
       hash: md5
       md5: 175b00b5cb178c1049841cadecbd9582
       size: 1287
+    - path: src/reference.py
+      hash: md5
+      md5: 5bb8e1f0795aa3fb3ecab9bbf07ba670
+      size: 2077
     - path: src/train.py
       hash: md5
-      md5: 763f4b80657c86ef2c5be55ae7b37374
-      size: 5976
+      md5: 4ab2d0bbf002610eb55cb43227c7b6b0
+      size: 6436
     params:
       params.yaml:
         model: random_forest
@@ -67,9 +71,9 @@ stages:
       size: 239
     - path: models/challenger
       hash: md5
-      md5: 53c48d40e1732868f378046cd3103149.dir
-      size: 1494167
-      nfiles: 2
+      md5: 5138ced2b8390a5541dd839e5d1f720e.dir
+      size: 1508637
+      nfiles: 3
   evaluate:
     cmd: python src/evaluate.py
     deps:
@@ -595,19 +599,23 @@ stages:
       hash: md5
       md5: eef72ef5cf95d11179f9b58a6354cf2e
       size: 1173
+    - path: models/champion/reference.json
+      hash: md5
+      md5: 152fc07ea47d9af22e4dcc2654c90318
+      size: 14470
     - path: src/package.py
       hash: md5
-      md5: 7235e4369c24afead257b8a343645e0b
-      size: 2604
+      md5: 78a37245f7379a36bb34f31bf703280a
+      size: 2897
     outs:
     - path: models/champion/bentoml_info.json
       hash: md5
-      md5: dd3e664953bafea555485657bcf6c883
+      md5: bfc292fda6caa155710d8c1a1ca3e058
       size: 1245
     - path: models/champion/network_intrusion_classifier.bentomodel
       hash: md5
-      md5: c96d6963f84c8cd9af1f0c3c58723db9
-      size: 438708
+      md5: 9ea4db9b5f1033bae906f2b7f83c8828
+      size: 441516
   compare:
     cmd: python src/compare.py
     deps:
@@ -618,13 +626,13 @@ stages:
       nfiles: 5
     - path: models/challenger
       hash: md5
-      md5: 53c48d40e1732868f378046cd3103149.dir
-      size: 1494167
-      nfiles: 2
+      md5: 5138ced2b8390a5541dd839e5d1f720e.dir
+      size: 1508637
+      nfiles: 3
     - path: src/compare.py
       hash: md5
-      md5: 1dba2a1c505de6339bb511ef605beb53
-      size: 5605
+      md5: 6874049330c82662379501b95569279f
+      size: 5889
     params:
       params.yaml:
         prepare.target: Label
@@ -641,6 +649,10 @@ stages:
       hash: md5
       md5: eef72ef5cf95d11179f9b58a6354cf2e
       size: 1173
+    - path: models/champion/reference.json
+      hash: md5
+      md5: 152fc07ea47d9af22e4dcc2654c90318
+      size: 14470
   evaluate_challenger:
     cmd: python src/evaluate.py challenger
     deps:
@@ -651,9 +663,9 @@ stages:
       nfiles: 5
     - path: models/challenger
       hash: md5
-      md5: 53c48d40e1732868f378046cd3103149.dir
-      size: 1494167
-      nfiles: 2
+      md5: 5138ced2b8390a5541dd839e5d1f720e.dir
+      size: 1508637
+      nfiles: 3
     - path: src/evaluate.py
       hash: md5
       md5: b465228b94a09e2c9a116005b7fe708f

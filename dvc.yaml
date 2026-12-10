@@ -21,6 +21,7 @@ stages:
     deps:
     - data/prepared
     - src/train.py
+    - src/reference.py
     - src/models/__init__.py
     - src/models/base.py
     - src/models/${model}.py
@@ -65,6 +66,7 @@ stages:
     outs:
     - models/champion/model.joblib
     - models/champion/model_info.json
+    - models/champion/reference.json
     metrics:
     - evaluation/compare.json:
         cache: false
@@ -93,6 +95,7 @@ stages:
     deps:
     - models/champion/model.joblib
     - models/champion/model_info.json
+    - models/champion/reference.json
     - src/package.py
     outs:
     - models/champion/network_intrusion_classifier.bentomodel

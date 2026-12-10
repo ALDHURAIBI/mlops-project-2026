@@ -21,13 +21,13 @@ CHAMPION_REF (environment variable, default origin/main): git
 revision of the current champion.
 
 Inputs:
-    models/challenger/model.joblib, model_info.json
+    models/challenger/model.joblib, model_info.json, reference.json
     models/champion/ on main (read with DVC: cache or bucket)
     data/prepared/test.csv
     params.yaml
 
 Outputs:
-    models/champion/model.joblib, model_info.json
+    models/champion/model.joblib, model_info.json, reference.json
     evaluation/compare.json
 """
 
@@ -48,7 +48,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CHALLENGER_DIR = PROJECT_ROOT / "models/challenger"
 CHAMPION_DIR = PROJECT_ROOT / "models/champion"
 CHAMPION_REF = os.environ.get("CHAMPION_REF", "origin/main")
-FILES = ("model.joblib", "model_info.json")
+FILES = ("model.joblib", "model_info.json", "reference.json")
+# Champions released before reference.json existed do not have it.
+OPTIONAL = ("reference.json",)
 
 
 def read_champion():
@@ -57,13 +59,16 @@ def read_champion():
     files = {}
     try:
         for name in FILES:
-            with dvc.api.open(
-                f"models/champion/{name}", repo=str(PROJECT_ROOT),
-                rev=CHAMPION_REF, mode="rb"
-            ) as file:
-                files[name] = file.read()
-    except PathMissingError:
-        return None
+            try:
+                with dvc.api.open(
+                    f"models/champion/{name}", repo=str(PROJECT_ROOT),
+                    rev=CHAMPION_REF, mode="rb"
+                ) as file:
+                    files[name] = file.read()
+            except PathMissingError:
+                if name not in OPTIONAL:
+                    return None
+                files[name] = b"null"
     except Exception as error:
         raise SystemExit(
             f"Cannot read the champion on {CHAMPION_REF}: {error}\n"

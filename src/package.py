@@ -14,6 +14,7 @@ to an archive that GitHub Actions imports to build the Docker image.
 Inputs:
     models/champion/model.joblib
     models/champion/model_info.json
+    models/champion/reference.json   (served by POST /reference)
 
 Outputs (next to the champion):
     models/champion/network_intrusion_classifier.bentomodel
@@ -40,6 +41,9 @@ model = joblib.load(MODEL_DIR / "model.joblib")
 with open(MODEL_DIR / "model_info.json") as file:
     model_info = json.load(file)
 
+with open(MODEL_DIR / "reference.json") as file:
+    reference = json.load(file)
+
 print("Deployed model:", model_info["model_name"])
 
 # The service (serve.py) returns attack and benign probabilities.
@@ -59,9 +63,12 @@ bento_model = bentoml.sklearn.save_model(
     "network_intrusion_classifier",
     model,
     metadata={
+        "model": model_info["model"],
         "selected_model": model_info["model_name"],
         "feature_columns": model_info["feature_columns"],
     },
+    # Training profile, the reference of the drift monitoring.
+    custom_objects={"reference": reference},
 )
 
 # Store the exact model version so deployment can load the

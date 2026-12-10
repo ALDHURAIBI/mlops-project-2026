@@ -19,6 +19,7 @@ Inputs:
 Outputs:
     models/challenger/model.joblib
     models/challenger/model_info.json
+    models/challenger/reference.json   training profile, for monitoring
     evaluation/challenger/validation_metrics.json
 """
 
@@ -41,6 +42,7 @@ from sklearn.metrics import (
 
 # Model definitions: src/models/, one file per model.
 from models import attack_score, build_model, display_name
+from reference import build_reference
 
 
 # ============================================================
@@ -203,6 +205,14 @@ model_info = {
 
 with open(MODEL_DIR / "model_info.json", "w") as file:
     json.dump(model_info, file, indent=2)
+
+# Training profile of the model (feature deciles, share of flows
+# flagged, attribution of each feature): the reference of the drift
+# monitoring once the model is deployed (reference.py).
+reference = build_reference(MODEL, model, X_train, X_val, SEED)
+
+with open(MODEL_DIR / "reference.json", "w") as file:
+    json.dump(reference, file, indent=2)
 
 print("\nModel saved to:", model_path)
 print("Model metadata saved to:", MODEL_DIR / "model_info.json")
