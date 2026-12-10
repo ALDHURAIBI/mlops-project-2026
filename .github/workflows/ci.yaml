@@ -1,7 +1,7 @@
 name: CI - Checks
 
 # Runs on every pull request to main or dev (and again when its labels change).
-# - checks: lint, compile and pipeline validation. Can be made mandatory before merging
+# - checks: lint, compile, unit tests and pipeline validation. Can be made mandatory before merging
 #   (Settings -> Rules -> Rulesets -> Require status checks: "checks").
 # - pipeline: on PRs to main (and on demand), the committed DVC results match the code, and
 #   compare, rerun against the current main, keeps the same champion (models/champion).
@@ -44,7 +44,7 @@ jobs:
         id: deps
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt ruff
+          python -m pip install -r requirements.txt ruff pytest
           python -m pip check
 
       # 4. Lint: syntax errors and undefined names only
@@ -57,18 +57,24 @@ jobs:
         id: compile
         run: python -m compileall -q src
 
-      # 6. Validate the DVC pipeline definition (dvc.yaml + params.yaml)
+      # 6. Unit tests (models, comparison, monitoring reference, API)
+      - name: Run tests
+        id: tests
+        run: python -m pytest -q tests
+
+      # 7. Validate the DVC pipeline definition (dvc.yaml + params.yaml)
       - name: Validate DVC pipeline
         id: dvc
         run: dvc dag
 
-      # 7. Summary table shown at the top of the workflow run (always, even if a check failed)
+      # 8. Summary table shown at the top of the workflow run (always, even if a check failed)
       - name: Write summary
         if: always()
         env:
           DEPS: ${{ steps.deps.outcome }}
           LINT: ${{ steps.lint.outcome }}
           COMPILE: ${{ steps.compile.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
           DVC: ${{ steps.dvc.outcome }}
         run: |
           {
@@ -81,6 +87,7 @@ jobs:
             echo "| Dependencies (\`pip check\`) | ${DEPS} |"
             echo "| Lint (\`ruff\`: syntax errors, undefined names) | ${LINT} |"
             echo "| Compile sources (\`src/\`) | ${COMPILE} |"
+            echo "| Tests (\`pytest\`) | ${TESTS} |"
             echo "| DVC pipeline (\`dvc dag\`) | ${DVC} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
