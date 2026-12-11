@@ -11,6 +11,11 @@ Output: Attack/Benign prediction and probabilities.
 #import json
 #from pathlib import Path
 from bentoml.exceptions import UnprocessableEntity
+import json
+import os
+import time
+from datetime import datetime, timezone
+
 import bentoml
 import bentoml.sklearn
 import numpy as np
@@ -61,6 +66,8 @@ class NetworkIntrusionService:
     @bentoml.api
     def predict(self, request: PredictionRequest) -> PredictionResponse:
 
+        start_time = time.perf_counter()
+
         features = request.features
 
         # Validate feature names.
@@ -94,6 +101,26 @@ class NetworkIntrusionService:
 
         attack_probability = float(class_probabilities[1])
         benign_probability = float(class_probabilities[0])
+
+        # Structured prediction logging for ML monitoring.
+        latency_ms = (time.perf_counter() - start_time) * 1000
+
+        prediction_log = {
+            "severity": "INFO",
+            "event": "ml_prediction",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "model_version": str(bento_model.tag),
+            "revision": os.getenv("K_REVISION", "local"),
+            "predicted_class": predicted_class,
+            "prediction": "Attack" if predicted_class == 1 else "Benign",
+            "attack_probability": attack_probability,
+            "benign_probability": benign_probability,
+            "latency_ms": round(latency_ms, 3),
+            "feature_count": len(FEATURE_COLUMNS),
+            "missing_feature_count": int(input_df.isna().sum().sum()),
+        }
+
+        print(json.dumps(prediction_log, allow_nan=False), flush=True)
 
         return PredictionResponse(
             prediction="Attack" if predicted_class == 1 else "Benign",
