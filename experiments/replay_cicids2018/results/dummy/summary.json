@@ -7,18 +7,42 @@
     "auc": 0.5
   },
   "days": 10,
+  "new_family_days": 7,
   "frozen": {
     "mean_mcc": 0.0,
     "mean_false_positive_%": 0.0
   },
   "retrained": {
+    "retrains": 9,
     "mean_mcc": 0.0,
     "mean_mcc_new_family_days": 0.0,
     "mean_false_positive_%": 0.0
   },
-  "psi_vs_previous_day": {
-    "new_family_days": 7,
-    "alerts_on_new_family_days": 3,
-    "alerts_on_control_days": 0
+  "on_alert": {
+    "retrains": 4,
+    "mean_mcc": 0.0,
+    "mean_mcc_new_family_days": 0.0,
+    "mean_false_positive_%": 0.0
+  },
+  "signals": {
+    "psi_vs_previous_day": {
+      "threshold": 0.25,
+      "alerts_on_new_family_days": 3,
+      "alerts_on_control_days": 0
+    },
+    "attribution_drift_frozen": {
+      "threshold": 0.1,
+      "alerts_on_new_family_days": 0,
+      "alerts_on_control_days": 0
+    },
+    "attribution_drift_retrained": {
+      "threshold": 0.1,
+      "alerts_on_new_family_days": 0,
+      "alerts_on_control_days": 0
+    },
+    "drift_alert_on_alert": {
+      "alerts_on_new_family_days": 3,
+      "alerts_on_control_days": 0
+    }
   }
 }

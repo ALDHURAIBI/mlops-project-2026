@@ -9,4 +9,5 @@ min_flows_per_day: 10000    # skip days with almost no traffic (27 Feb)
 retrain_cap: 1500000        # max CIC flows used to retrain each night
 psi_sample: 200000          # flows per reference for the PSI
 psi_alert: 0.25             # drift alert when the highest feature PSI exceeds it
-explain_sample: 2000        # flows explained per day (attributions.csv)
+explain_sample: 2000        # flows explained per day (attributions.csv, attribution drift)
+attribution_alert: 0.10     # drift alert when the attribution profile moves more than this (0 to 1)

@@ -26,8 +26,8 @@ stages:
       size: 486
     - path: replay.py
       hash: md5
-      md5: dcfe1bb8671567511f74f45509bfaafa
-      size: 13732
+      md5: 3695bcd831925d054bd5f163a1a81249
+      size: 16306
     params:
       ../../params.yaml:
         prepare.seed: 42
@@ -35,6 +35,7 @@ stages:
         train.dummy:
           strategy: most_frequent
       config.yaml:
+        attribution_alert: 0.1
         explain_sample: 2000
         min_flows_per_day: 10000
         psi_alert: 0.25
@@ -48,16 +49,16 @@ stages:
       size: 4167
     - path: results/dummy/days.csv
       hash: md5
-      md5: 0a335b48d438342662b913d91269e56b
-      size: 1912
+      md5: 004bae499a4c6b4ea6a49cd8e0d56414
+      size: 2583
     - path: results/dummy/families.csv
       hash: md5
-      md5: 767dc9c07eeaa02c7711fda3d3e40ae6
-      size: 605
+      md5: fed13a6430a827ddaacc7a7311f96714
+      size: 681
     - path: results/dummy/summary.json
       hash: md5
-      md5: f2a165b0a2a5032d55b5964b7faa17f2
-      size: 451
+      md5: 2d6d4e9070037e25386e0327b9734e83
+      size: 1037
   replay@logistic_regression:
     cmd: python replay.py logistic_regression
     deps:
@@ -84,8 +85,8 @@ stages:
       size: 1178
     - path: replay.py
       hash: md5
-      md5: dcfe1bb8671567511f74f45509bfaafa
-      size: 13732
+      md5: 3695bcd831925d054bd5f163a1a81249
+      size: 16306
     params:
       ../../params.yaml:
         prepare.seed: 42
@@ -94,6 +95,7 @@ stages:
           max_iter: 1000
           class_weight: balanced
       config.yaml:
+        attribution_alert: 0.1
         explain_sample: 2000
         min_flows_per_day: 10000
         psi_alert: 0.25
@@ -107,16 +109,16 @@ stages:
       size: 15573
     - path: results/logistic_regression/days.csv
       hash: md5
-      md5: a420179cf291916050e73800604e00fe
-      size: 3326
+      md5: cc204d5e8e56d41f688f00c80ebfd6ff
+      size: 5191
     - path: results/logistic_regression/families.csv
       hash: md5
-      md5: dbea8008c4ffbb65b3ea5e56d7a2a8ef
-      size: 934
+      md5: 84af695c99a7fbf72e396cec61acf6ec
+      size: 1190
     - path: results/logistic_regression/summary.json
       hash: md5
-      md5: 90bb56f63a2b3e710ed36b5649657831
-      size: 601
+      md5: 9cdf1cbac08d70ad0fda175922c9c884
+      size: 1233
   replay@random_forest:
     cmd: python replay.py random_forest
     deps:
@@ -143,8 +145,8 @@ stages:
       size: 1287
     - path: replay.py
       hash: md5
-      md5: dcfe1bb8671567511f74f45509bfaafa
-      size: 13732
+      md5: 3695bcd831925d054bd5f163a1a81249
+      size: 16306
     params:
       ../../params.yaml:
         prepare.seed: 42
@@ -155,6 +157,7 @@ stages:
           min_samples_leaf: 3
           class_weight: balanced_subsample
       config.yaml:
+        attribution_alert: 0.1
         explain_sample: 2000
         min_flows_per_day: 10000
         psi_alert: 0.25
@@ -168,16 +171,16 @@ stages:
       size: 17148
     - path: results/random_forest/days.csv
       hash: md5
-      md5: 6067b707eba781df843b0061b6389bd5
-      size: 3263
+      md5: b547aa41c9c166a4d53fadb08f342aba
+      size: 5143
     - path: results/random_forest/families.csv
       hash: md5
-      md5: 2289d78581fbfa6527cf97a4fecda65c
-      size: 799
+      md5: e261f1ddedbd6a1b8d29edb0ba50d883
+      size: 977
     - path: results/random_forest/summary.json
       hash: md5
-      md5: 01b6b924c651eb50b5138e1f8805e0f3
-      size: 602
+      md5: d998154d2a7b50b8594ae94b5f6c4c77
+      size: 1236
   replay@autoencoder:
     cmd: python replay.py autoencoder
     deps:
@@ -204,8 +207,8 @@ stages:
       size: 1018
     - path: replay.py
       hash: md5
-      md5: dcfe1bb8671567511f74f45509bfaafa
-      size: 13732
+      md5: 3695bcd831925d054bd5f163a1a81249
+      size: 16306
     params:
       ../../params.yaml:
         prepare.seed: 42
@@ -217,6 +220,7 @@ stages:
           train_cap: 200000
           false_positive_target: 0.01
       config.yaml:
+        attribution_alert: 0.1
         explain_sample: 2000
         min_flows_per_day: 10000
         psi_alert: 0.25
@@ -230,13 +234,13 @@ stages:
       size: 16664
     - path: results/autoencoder/days.csv
       hash: md5
-      md5: b6269566ee0b53ce3ab8c85ea7d0b0c7
-      size: 3196
+      md5: e69c562932edf2e9667f03b6932a0c51
+      size: 5033
     - path: results/autoencoder/families.csv
       hash: md5
-      md5: 723a305affcc74d56c98f1c8ee8c9cf1
-      size: 795
+      md5: 1473d004f50ac84c90e7691edb6691cd
+      size: 1033
     - path: results/autoencoder/summary.json
       hash: md5
-      md5: 911ba02de0d9bea27ab1b48b6b8c4ff4
-      size: 596
+      md5: 0981d709c6c9b4563b87ea66a9595083
+      size: 1228

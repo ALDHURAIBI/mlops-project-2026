@@ -29,6 +29,7 @@ stages:
       - psi_sample
       - psi_alert
       - explain_sample
+      - attribution_alert
     outs:
     - results/${item.model}/days.csv:
         cache: false
