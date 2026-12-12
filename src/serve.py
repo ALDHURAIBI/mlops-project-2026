@@ -12,7 +12,14 @@ Serve the champion with BentoML. Three endpoints, all POST with JSON:
                                     training profile (drift reference)
 
 A flow is a dict of the model features (missing or infinite: null).
+Each predicted flow is also written to stdout as one JSON line (Cloud Logging
+on Cloud Run), for the monitoring.
 """
+
+import json
+import os
+import time
+from datetime import datetime, timezone
 
 import bentoml
 import bentoml.sklearn
@@ -49,6 +56,27 @@ def to_frame(flows):
     return frame.replace([np.inf, -np.inf], np.nan)
 
 
+def log_predictions(version, frame, attack, probability, latency_ms):
+    """One structured log line per flow (read by Cloud Logging)."""
+    now = datetime.now(timezone.utc).isoformat()
+    revision = os.getenv("K_REVISION", "local")
+    missing = frame.isna().sum(axis=1).tolist()
+    for a, p, m in zip(attack, probability, missing):
+        print(json.dumps({
+            "severity": "INFO",
+            "event": "ml_prediction",
+            "timestamp": now,
+            "model_version": version,
+            "revision": revision,
+            "predicted_class": a,
+            "prediction": "Attack" if a else "Benign",
+            "attack_probability": round(p, 6),
+            "batch_size": len(attack),
+            "batch_latency_ms": round(latency_ms, 3),
+            "missing_feature_count": int(m),
+        }), flush=True)
+
+
 @bentoml.service(
     name="network_intrusion_service",
     resources={"cpu": "1"},
@@ -62,11 +90,16 @@ class NetworkIntrusionService:
 
     @bentoml.api
     def predict(self, flows: list[Flow]) -> dict:
+        start = time.perf_counter()
         frame = to_frame(flows)
+        attack = self.model.predict(frame).astype(int).tolist()
+        probability = attack_score(self.model, frame).astype(float).tolist()
+        log_predictions(self.version, frame, attack, probability,
+                        (time.perf_counter() - start) * 1000)
         return {
             "model_version": self.version,
-            "attack": self.model.predict(frame).astype(int).tolist(),
-            "probability": attack_score(self.model, frame).astype(float).tolist(),
+            "attack": attack,
+            "probability": probability,
         }
 
     @bentoml.api

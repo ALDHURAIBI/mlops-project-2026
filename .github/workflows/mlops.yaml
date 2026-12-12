@@ -1,11 +1,11 @@
 
 name: MLOps - Build and Publish Docker
 
-# On every merge into main: build the BentoML service and publish the Docker image.
+# On every merge into main: build the BentoML service, publish the Docker image and deploy
+# it on Cloud Run as a candidate revision with no traffic; the candidate gets 100 % of the
+# traffic only if its health check and prediction tests pass.
 # If the merged pull request has a release:major / release:minor / release:patch label,
-# also tag the image with the new version, create the GitHub release, deploy it to the
-# GKE cluster (when the repository variables GKE_CLUSTER and GKE_LOCATION are set)
-# and comment on the PR.
+# also tag the image with the new version, create the GitHub release and comment on the PR.
 
 on:
   push:
@@ -159,6 +159,65 @@ jobs:
           docker push --all-tags "$IMAGE_BASE"
           docker image ls "$IMAGE_BASE" --format 'Published image: {{.Repository}}:{{.Tag}}'
 
+      # Restore test data and generate API test samples
+      - name: Prepare API test samples
+        run: |
+          dvc pull data/prepared
+          python tests/generate_test_samples.py
+
+      # Deploy candidate without production traffic
+      - name: Deploy candidate revision
+        id: deploy
+        run: |
+          IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:${GITHUB_SHA}"
+          TAG="candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          gcloud run services update ids-api \
+            --image "$IMAGE_URI" \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --no-traffic \
+            --tag "$TAG" \
+            --quiet
+
+          SERVICE=$(gcloud run services describe ids-api \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --format=json)
+
+          URL=$(echo "$SERVICE" | jq -er \
+            --arg tag "$TAG" \
+            '.status.traffic[] | select(.tag == $tag) | .url')
+
+          REVISION=$(echo "$SERVICE" | jq -er \
+            --arg tag "$TAG" \
+            '.status.traffic[] | select(.tag == $tag) | .revisionName')
+
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
+
+      # Verify candidate health
+      - name: Health check
+        run: |
+          curl --fail --retry 5 --retry-delay 5 \
+            "${{ steps.deploy.outputs.url }}/readyz"
+
+      # Verify candidate predictions
+      - name: Test predictions
+        run: |
+          python tests/test_cloud_api.py \
+            "${{ steps.deploy.outputs.url }}"
+
+      # Promote only after successful tests
+      - name: Promote candidate to production
+        if: github.ref == 'refs/heads/main'
+        run: |
+          gcloud run services update-traffic ids-api \
+            --to-revisions="${{ steps.deploy.outputs.revision }}=100" \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --quiet
+
       # 14. Create the GitHub release (only if a version was found)
       - name: Create GitHub release
         if: steps.version.outputs.version != ''
@@ -173,27 +232,7 @@ jobs:
             --title "$TITLE" \
             --generate-notes
 
-      # 15. Deploy the release to Kubernetes (GKE), only once the cluster is set up:
-      #     Settings -> Secrets and variables -> Actions -> Variables: GKE_CLUSTER, GKE_LOCATION
-      - name: Get GKE credentials
-        if: steps.version.outputs.version != '' && vars.GKE_CLUSTER != ''
-        uses: google-github-actions/get-gke-credentials@v2
-        with:
-          cluster_name: ${{ vars.GKE_CLUSTER }}
-          location: ${{ vars.GKE_LOCATION }}
-
-      - name: Deploy to Kubernetes
-        if: steps.version.outputs.version != '' && vars.GKE_CLUSTER != ''
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          IMAGE_BASE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}"
-
-          kubectl apply -f kubernetes/
-          kubectl set image deployment/ids-api ids-api="${IMAGE_BASE}:${VERSION}"
-          kubectl rollout status deployment/ids-api --timeout=300s
-
-      # 16. Comment on the merged PR with what was published
+      # 15. Comment on the merged PR with what was published
       - name: Comment on pull request
         if: steps.version.outputs.version != ''
         env:

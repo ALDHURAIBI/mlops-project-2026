@@ -34,7 +34,7 @@ dvc exp show                                          # compare the runs
 
 ## Continual learning
 
-The SOC console ([ids-soc-dashboard](https://github.com/ALDHURAIBI/ids-soc-dashboard)) replays CIC days through the
+The SOC console ([ids-soc-dashboard](https://github.com/nathan-heig/ids-soc-dashboard)) replays CIC days through the
 API and exports each day once labelled (`<day>.parquet`: features, `Label`, `Attack`). Copy them to `data/feedback/`,
 then:
 
@@ -95,7 +95,7 @@ model features (`null` for a missing value):
 | `/info` | `{}` | `model_version`, `model`, `features`, `reference` (training profile for the drift monitoring) |
 
 `/predict` never computes explanations, so it stays fast; the SOC console
-([ids-soc-dashboard](https://github.com/ALDHURAIBI/ids-soc-dashboard)) asks `/explain` for the alerts an analyst opens,
+([ids-soc-dashboard](https://github.com/nathan-heig/ids-soc-dashboard)) asks `/explain` for the alerts an analyst opens,
 and for a sample of each day (attribution drift). `reference` is written by `train.py` (`reference.json`, see
 `src/reference.py`) and follows the model to the champion.
 
@@ -105,8 +105,10 @@ cd src && bentoml serve serve:NetworkIntrusionService    # http://localhost:3000
 curl -X POST localhost:3000/info -H 'content-type: application/json' -d '{}'
 ```
 
-In the cloud the API runs on GKE (`kubernetes/`, internal service `ids-api`); a release deploys it once the repository
-variables `GKE_CLUSTER` and `GKE_LOCATION` are set.
+In the cloud the API runs on Cloud Run (service `ids-api`). A push to main deploys the new image as a candidate
+revision with no traffic, checks `/readyz` and a few predictions on its own URL (`tests/test_cloud_api.py`, samples from
+`tests/generate_test_samples.py`), and only then moves 100 % of the traffic to it. Each predicted flow is logged as one
+JSON line (Cloud Logging). `python tests/replay_traffic.py <URL> [n]` sends `n` test flows to a deployed API.
 
 ## Tests and CI
 
