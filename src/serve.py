@@ -57,10 +57,13 @@ def to_frame(flows):
 
 
 def log_predictions(version, frame, attack, probability, latency_ms):
-    """One structured log line per flow (read by Cloud Logging)."""
+    """One structured log line per flow (read by Cloud Logging). The
+    fields are the ones the log-based metrics of the Cloud Monitoring
+    dashboard read (latency_ms: time of the request, per flow)."""
     now = datetime.now(timezone.utc).isoformat()
     revision = os.getenv("K_REVISION", "local")
     missing = frame.isna().sum(axis=1).tolist()
+    per_flow = latency_ms / max(1, len(attack))
     for a, p, m in zip(attack, probability, missing):
         print(json.dumps({
             "severity": "INFO",
@@ -71,8 +74,9 @@ def log_predictions(version, frame, attack, probability, latency_ms):
             "predicted_class": a,
             "prediction": "Attack" if a else "Benign",
             "attack_probability": round(p, 6),
+            "benign_probability": round(1 - p, 6),
+            "latency_ms": round(per_flow, 3),
             "batch_size": len(attack),
-            "batch_latency_ms": round(latency_ms, 3),
             "missing_feature_count": int(m),
         }), flush=True)
 
