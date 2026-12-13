@@ -2,8 +2,13 @@
 # ============================================================
 # MLOps Project 2026 - Network Intrusion Detection
 # ============================================================
-# Central configuration for reproducible ML experiments.
-# Later, DVC will track changes to these parameters.
+# Settings of the DVC pipeline (dvc.yaml).
+
+# Model trained, evaluated and deployed: src/models/<model>.py,
+# settings under train.<model>. Try another one without changing
+# this file: dvc exp run evaluate_challenger -S model=autoencoder, then
+# dvc exp show (package only accepts models the API can serve).
+model: random_forest
 
 # Data preparation configuration
 prepare:
@@ -13,11 +18,15 @@ prepare:
   test_size: 0.20
   validation_size: 0.20
   target: Label
+  # Days labelled by the SOC (data/feedback/<day>.parquet): flows kept per day
+  feedback_per_day: 50000
 
-# Model training configuration
-# One section per model (definitions in src/models/). Every model
-# listed in dvc.yaml is trained, evaluated and, for some, replayed
-# on CIC-IDS2018; compare them with: dvc metrics show
+# Champion vs challenger (src/compare.py): MCC the challenger may lose on
+# the older data when it does better on the newest labelled day
+compare:
+  tolerance: 0.01
+
+# Settings of each model (definitions in src/models/)
 train:
   # Dummy Classifier (lower bound)
   dummy:
@@ -37,19 +46,8 @@ train:
 
   # Autoencoder (anomaly detector, trained on benign flows only)
   autoencoder:
-    hidden_layer_sizes: [32, 8, 32]
-    max_iter: 200
+    hidden: 32                   # encoder 38 -> 32 -> 8, decoder 8 -> 32 -> 38
+    code_size: 8
+    max_epochs: 200
     train_cap: 200000            # benign flows used for training
     false_positive_target: 0.01  # share of held-out benign flows flagged
-
-# Model packaged in the BentoML service and deployed (src/package.py)
-deploy:
-  model: random_forest
-
-# Drift replay on NF-CICIDS2018-v3 (src/drift.py)
-drift:
-  sample_fraction: 0.20       # share of the 20 M CIC flows used
-  min_flows_per_day: 10000    # skip days with almost no traffic (27 Feb)
-  retrain_cap: 1500000        # max CIC flows used to retrain each night
-  psi_sample: 200000          # flows per reference for the PSI
-  psi_alert: 0.25             # drift alert when the highest feature PSI exceeds it

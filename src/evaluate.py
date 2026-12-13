@@ -5,22 +5,22 @@ MLOps Project 2026 | Chapter 1.2
 
 Purpose
 -------
-Evaluate one trained model on the holdout test dataset.
+Evaluate a model on the holdout test dataset: the challenger
+(trained by train.py) or the champion (chosen by compare.py).
 
-Usage: python src/evaluate.py <model>
-dvc.yaml runs this script once per model.
+Usage: python src/evaluate.py challenger|champion (or dvc repro)
 
 Inputs:
     data/prepared/test.csv
     data/prepared/feature_columns.json
-    models/<model>/model.joblib
-    models/<model>/model_info.json
+    models/<role>/model.joblib
+    models/<role>/model_info.json
     params.yaml
 
 Outputs:
-    evaluation/<model>/metrics.json
-    evaluation/<model>/plots/confusion_matrix.png
-    evaluation/<model>/plots/precision_recall_curve.png
+    evaluation/<role>/metrics.json
+    evaluation/<role>/plots/confusion_matrix.png
+    evaluation/<role>/plots/precision_recall_curve.png
 """
 
 from pathlib import Path
@@ -61,11 +61,13 @@ from models import attack_score
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-MODEL = sys.argv[1]
+ROLE = sys.argv[1]
+if ROLE not in ("challenger", "champion"):
+    raise SystemExit("Usage: python src/evaluate.py challenger|champion")
 
 PREPARED_DIR = PROJECT_ROOT / "data/prepared"
-MODEL_DIR = PROJECT_ROOT / "models" / MODEL
-EVALUATION_DIR = PROJECT_ROOT / "evaluation" / MODEL
+MODEL_DIR = PROJECT_ROOT / "models" / ROLE
+EVALUATION_DIR = PROJECT_ROOT / "evaluation" / ROLE
 PLOTS_DIR = EVALUATION_DIR / "plots"
 
 EVALUATION_DIR.mkdir(parents=True, exist_ok=True)
@@ -281,7 +283,7 @@ print("Saved:", pr_curve_path)
 # ============================================================
 
 # Store all metrics in machine-readable JSON format.
-# dvc metrics show compares all models with it.
+# dvc metrics diff and dvc exp show compare versions with it.
 
 metrics = {
     "model": model_name,

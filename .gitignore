@@ -66,3 +66,6 @@ test_attack_request.json
 
 # Generated Google Cloud authentication credentials
 gha-creds-*.json
+
+# API test samples written by tests/generate_test_samples.py
+tests/cloud_test_*.json

@@ -29,3 +29,10 @@ def build(config, seed):
             random_state=seed
         ))
     ])
+
+
+def explain(model, X):
+    """Linear SHAP, exact for a linear model: coefficient times the
+    standardized feature (0 is the mean of the training data), in
+    log-odds of the attack class."""
+    return model[:-1].transform(X) * model[-1].coef_[0]

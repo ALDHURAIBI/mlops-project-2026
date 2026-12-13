@@ -29,3 +29,14 @@ def build(config, seed):
             n_jobs=-1
         ))
     ])
+
+
+def explain(model, X):
+    """TreeSHAP: exact Shapley values of the attack probability,
+    computed on the forest after the imputer of the pipeline."""
+    import shap  # only needed to explain
+
+    values = shap.TreeExplainer(model[-1])(
+        model[:-1].transform(X), check_additivity=False
+    ).values
+    return values[..., 1] if values.ndim == 3 else values

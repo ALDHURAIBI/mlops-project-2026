@@ -5,12 +5,10 @@ MLOps Project 2026 | Chapter 1.2
 
 Purpose
 -------
-Train one model on the training data and report its
-validation metrics.
+Train the model chosen in params.yaml (model) on the training
+data and report its validation metrics.
 
-Usage: python src/train.py <model>
-<model> is a file of src/models/ (random_forest, autoencoder...).
-dvc.yaml runs this script once per model.
+Usage: dvc repro (or python src/train.py)
 
 Inputs:
     data/prepared/train.csv
@@ -19,14 +17,14 @@ Inputs:
     params.yaml
 
 Outputs:
-    models/<model>/model.joblib
-    models/<model>/model_info.json
-    evaluation/<model>/validation_metrics.json
+    models/challenger/model.joblib
+    models/challenger/model_info.json
+    models/challenger/reference.json   training profile, for monitoring
+    evaluation/challenger/validation_metrics.json
 """
 
 from pathlib import Path
 import json
-import sys
 import time
 
 import joblib
@@ -44,6 +42,7 @@ from sklearn.metrics import (
 
 # Model definitions: src/models/, one file per model.
 from models import attack_score, build_model, display_name
+from reference import build_reference
 
 
 # ============================================================
@@ -52,11 +51,9 @@ from models import attack_score, build_model, display_name
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-MODEL = sys.argv[1]
-
 PREPARED_DIR = PROJECT_ROOT / "data/prepared"
-MODEL_DIR = PROJECT_ROOT / "models" / MODEL
-EVALUATION_DIR = PROJECT_ROOT / "evaluation" / MODEL
+MODEL_DIR = PROJECT_ROOT / "models/challenger"
+EVALUATION_DIR = PROJECT_ROOT / "evaluation/challenger"
 
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
 EVALUATION_DIR.mkdir(parents=True, exist_ok=True)
@@ -65,6 +62,7 @@ EVALUATION_DIR.mkdir(parents=True, exist_ok=True)
 with open(PROJECT_ROOT / "params.yaml") as file:
     params = yaml.safe_load(file)
 
+MODEL = params["model"]
 prepare_config = params["prepare"]
 train_config = params["train"]
 
@@ -207,6 +205,14 @@ model_info = {
 
 with open(MODEL_DIR / "model_info.json", "w") as file:
     json.dump(model_info, file, indent=2)
+
+# Training profile of the model (feature deciles, share of flows
+# flagged, attribution of each feature): the reference of the drift
+# monitoring once the model is deployed (reference.py).
+reference = build_reference(MODEL, model, X_train, X_val, SEED)
+
+with open(MODEL_DIR / "reference.json", "w") as file:
+    json.dump(reference, file, indent=2)
 
 print("\nModel saved to:", model_path)
 print("Model metadata saved to:", MODEL_DIR / "model_info.json")
