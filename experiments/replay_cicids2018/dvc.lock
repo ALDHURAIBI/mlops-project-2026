@@ -244,3 +244,68 @@ stages:
       hash: md5
       md5: 0981d709c6c9b4563b87ea66a9595083
       size: 1228
+  replay@semi_autoencoder:
+    cmd: python replay.py semi_autoencoder
+    deps:
+    - path: ../../data/prepared
+      hash: md5
+      md5: b7fac31c9a99f41eb5fc75e375e06eac.dir
+      size: 28427003
+      nfiles: 5
+    - path: ../../data/raw/NF-CICIDS2018-v3.parquet
+      hash: md5
+      md5: b0e1598b41abd82db42e4fbc150b7433
+      size: 832352170
+    - path: ../../src/models/__init__.py
+      hash: md5
+      md5: a9b39787bb75b6afd0c4213c35cbdc3f
+      size: 2359
+    - path: ../../src/models/base.py
+      hash: md5
+      md5: a6a404ce9932d71df76ebc5a0886a314
+      size: 1018
+    - path: ../../src/models/semi_autoencoder.py
+      hash: md5
+      md5: 22ab837adcb588a98073ce6ec7aba2a1
+      size: 5684
+    - path: replay.py
+      hash: md5
+      md5: 3695bcd831925d054bd5f163a1a81249
+      size: 16306
+    params:
+      ../../params.yaml:
+        prepare.seed: 42
+        prepare.target: Label
+        train.semi_autoencoder:
+          hidden: 32
+          code_size: 8
+          max_epochs: 200
+          train_cap: 200000
+          attack_cap: 100000
+          eta: 1.0
+          false_positive_target: 0.01
+      config.yaml:
+        attribution_alert: 0.1
+        explain_sample: 2000
+        min_flows_per_day: 10000
+        psi_alert: 0.25
+        psi_sample: 200000
+        retrain_cap: 1500000
+        sample_fraction: 0.2
+    outs:
+    - path: results/semi_autoencoder/attributions.csv
+      hash: md5
+      md5: fc7c50efb8ee848aeebede0ac0f892cc
+      size: 15912
+    - path: results/semi_autoencoder/days.csv
+      hash: md5
+      md5: e074bed476ee40c932f1f16d7e2bfc8d
+      size: 5044
+    - path: results/semi_autoencoder/families.csv
+      hash: md5
+      md5: 53b560d9660d266e14a9e25d5ff27035
+      size: 1041
+    - path: results/semi_autoencoder/summary.json
+      hash: md5
+      md5: 463a8052e19f735bebeca95e00a3988e
+      size: 1213

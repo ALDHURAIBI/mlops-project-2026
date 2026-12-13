@@ -1,0 +1,48 @@
+{
+  "unsw_test": {
+    "recall": 1.0,
+    "false_positive_%": 1.1485848338055633,
+    "mcc": 0.8988643173336174,
+    "flagged_%": 5.980875108664155,
+    "auc": 0.9999757279804428
+  },
+  "days": 10,
+  "new_family_days": 7,
+  "frozen": {
+    "mean_mcc": 0.08190116846277057,
+    "mean_false_positive_%": 90.67999142236366
+  },
+  "retrained": {
+    "retrains": 9,
+    "mean_mcc": 0.4307220626999575,
+    "mean_mcc_new_family_days": 0.443454685655618,
+    "mean_false_positive_%": 1.1786673480745717
+  },
+  "on_alert": {
+    "retrains": 7,
+    "mean_mcc": 0.3081409698074633,
+    "mean_mcc_new_family_days": 0.303362008064196,
+    "mean_false_positive_%": 1.157072121176007
+  },
+  "signals": {
+    "psi_vs_previous_day": {
+      "threshold": 0.25,
+      "alerts_on_new_family_days": 3,
+      "alerts_on_control_days": 0
+    },
+    "attribution_drift_frozen": {
+      "threshold": 0.1,
+      "alerts_on_new_family_days": 0,
+      "alerts_on_control_days": 0
+    },
+    "attribution_drift_retrained": {
+      "threshold": 0.1,
+      "alerts_on_new_family_days": 6,
+      "alerts_on_control_days": 0
+    },
+    "drift_alert_on_alert": {
+      "alerts_on_new_family_days": 6,
+      "alerts_on_control_days": 0
+    }
+  }
+}

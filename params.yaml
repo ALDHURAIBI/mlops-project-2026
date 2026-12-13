@@ -51,3 +51,14 @@ train:
     max_epochs: 200
     train_cap: 200000            # benign flows used for training
     false_positive_target: 0.01  # share of held-out benign flows flagged
+
+  # Semi-supervised autoencoder: benign flows reconstructed, labelled attacks
+  # pushed away (Deep SAD loss, src/models/semi_autoencoder.py)
+  semi_autoencoder:
+    hidden: 32
+    code_size: 8
+    max_epochs: 200
+    train_cap: 200000
+    attack_cap: 100000           # labelled attack flows used for training
+    eta: 1.0                     # weight of the push on the attacks
+    false_positive_target: 0.01
