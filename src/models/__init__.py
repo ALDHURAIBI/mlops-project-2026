@@ -3,8 +3,10 @@ Model definitions of the project, one file per model.
 
     dummy.py                 most frequent class (lower bound)
     logistic_regression.py   linear baseline
-    random_forest.py         model of the project
+    random_forest.py         supervised baseline (deployed until v0.2)
     autoencoder.py           anomaly detector trained on benign flows
+    semi_autoencoder.py      autoencoder that also pushes the labelled
+                             attacks away (deployed model)
     base.py                  interface of the custom models
 
 Each file defines NAME, build(config, seed) and explain(model, X),
@@ -46,6 +48,13 @@ def attack_score(model, X):
     scikit-learn models, reconstruction error for the autoencoder."""
     if hasattr(model, "attack_score"):
         return model.attack_score(X)
+    return model.predict_proba(X)[:, list(model.classes_).index(1)]
+
+
+def attack_probability(model, X):
+    """Attack score in [0, 1] returned by the API: predict_proba of
+    the attack class (for the autoencoders, their error mapped to
+    [0, 1], 0.5 at the threshold: base.py)."""
     return model.predict_proba(X)[:, list(model.classes_).index(1)]
 
 

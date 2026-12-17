@@ -4,10 +4,13 @@ MLOps Project 2026 | Chapter 3.2
 
 Serve the champion with BentoML. Three endpoints, all POST with JSON:
 
-    /predict   {"flows": [...]}  -> attack (0/1) and probability per flow
+    /predict   {"flows": [...]}  -> attack (0/1) and attack score in [0, 1]
+                                    per flow (field probability; 0.5 at
+                                    the threshold for the autoencoders)
     /explain   {"flows": [...]}  -> contribution of each feature to the
-                                    attack score of each flow (SHAP),
-                                    asked on demand, never by /predict
+                                    attack score of each flow (SHAP or
+                                    Integrated Gradients, as the model
+                                    file says), on demand, never by /predict
     /info      {}                -> model version, features and the
                                     training profile (drift reference)
 
@@ -27,7 +30,7 @@ import numpy as np
 import pandas as pd
 from bentoml.exceptions import UnprocessableEntity
 
-from models import attack_score, explain
+from models import attack_probability, explain
 
 MODEL_TAG = "network_intrusion_classifier:latest"
 MAX_FLOWS = 5_000
@@ -97,7 +100,7 @@ class NetworkIntrusionService:
         start = time.perf_counter()
         frame = to_frame(flows)
         attack = self.model.predict(frame).astype(int).tolist()
-        probability = attack_score(self.model, frame).astype(float).tolist()
+        probability = attack_probability(self.model, frame).astype(float).tolist()
         log_predictions(self.version, frame, attack, probability,
                         (time.perf_counter() - start) * 1000)
         return {

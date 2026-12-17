@@ -1,16 +1,16 @@
 {
-  "model": "Random Forest",
+  "model": "Semi-supervised autoencoder",
   "test": {
-    "accuracy": 0.9995363662706462,
-    "precision": 0.9911816578483245,
-    "recall": 0.999407231772377,
-    "f1": 0.9952774498229043,
-    "mcc": 0.9950430657728819,
-    "pr_auc": 0.9996010598302786,
-    "true_negatives": 32808,
-    "false_positives": 15,
-    "false_negatives": 1,
-    "true_positives": 1686,
+    "accuracy": 0.9890756302521009,
+    "precision": 0.8173449612403101,
+    "recall": 1.0,
+    "f1": 0.8994934684084244,
+    "mcc": 0.8988643173336174,
+    "pr_auc": 0.9994699828474213,
+    "true_negatives": 32446,
+    "false_positives": 377,
+    "false_negatives": 0,
+    "true_positives": 1687,
     "test_samples": 34510
   }
 }

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from models import attack_score, build_model, explain, top_features
+from models import attack_probability, attack_score, build_model, explain, top_features
 
 SETTINGS = {
     "dummy": {"strategy": "most_frequent"},
@@ -28,6 +28,18 @@ def test_every_model_predicts_and_explains(name, flows):
     assert attributions.shape == (20, X.shape[1])
     assert list(attributions.columns) == list(X.columns)
     assert np.isfinite(attributions.to_numpy()).all()
+
+
+@pytest.mark.parametrize("name", SETTINGS)
+def test_api_score_is_in_0_1_and_agrees_with_predict(name, flows):
+    """The API returns attack_probability: for the autoencoders, their
+    error mapped to [0, 1], above 0.5 exactly when predict() flags."""
+    X, y = flows
+    model = build_model(name, SETTINGS, seed=1).fit(X, y)
+    score = attack_probability(model, X)
+    assert ((score >= 0) & (score <= 1)).all()
+    if "autoencoder" in name:
+        assert ((score > 0.5).astype(int) == model.predict(X)).all()
 
 
 def test_random_forest_learns_the_toy_data(flows):

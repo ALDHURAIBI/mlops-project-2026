@@ -8,7 +8,10 @@
 # settings under train.<model>. Try another one without changing
 # this file: dvc exp run evaluate_challenger -S model=autoencoder, then
 # dvc exp show (package only accepts models the API can serve).
-model: random_forest
+# Deployed since v0.3.0: the semi-supervised autoencoder, best on the
+# CIC replay (mean MCC 0.43 retrained every night, against 0.17 for the
+# random forest), see experiments/replay_cicids2018.
+model: semi_autoencoder
 
 # Data preparation configuration
 prepare:
@@ -25,6 +28,10 @@ prepare:
 # the older data when it does better on the newest labelled day
 compare:
   tolerance: 0.01
+  # Switch of model decided by the team: when the champion is another
+  # model, this challenger is promoted whatever its test MCC (the test
+  # data has no new family; the replay decided). Then the usual rule.
+  switch_to: semi_autoencoder
 
 # Settings of each model (definitions in src/models/)
 train:
