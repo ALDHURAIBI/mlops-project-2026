@@ -20,6 +20,14 @@ of MCC on the rest (UNSW and older days): SMART objective 4. When
 the two cannot be compared (a feature of the champion is missing
 from the test data), the champion stays.
 
+Changing the kind of model is a decision of the team, not of the
+gate: the test data measures known attacks, not the next day's new
+families (the replay of experiments/replay_cicids2018 does). When
+compare.switch_to names the challenger's model and the champion is
+another model, the challenger is promoted whatever its test MCC
+(both are still written to evaluation/compare.json); once the
+champion is that model, the usual rule applies again.
+
 Usage: dvc repro (or python src/compare.py)
 CHAMPION_REF (environment variable, default origin/main): git
 revision of the current champion.
@@ -113,12 +121,16 @@ def scores(model, info, test, y):
     return result
 
 
-def decide(challenger, champion, servable, has_champion, tolerance=0.0):
-    """(promoted, reason) from the scores of both models."""
+def decide(challenger, champion, servable, has_champion, tolerance=0.0,
+           switch=False):
+    """(promoted, reason) from the scores of both models. switch: the
+    team switches to the challenger's model (compare.switch_to)."""
     if not servable:
         return False, "the API cannot serve the challenger (no predict_proba)"
     if not has_champion:
         return True, "no champion yet"
+    if switch:
+        return True, "switch of model decided by the team (compare.switch_to)"
     if champion is None:
         return False, "not comparable: a feature of the champion is missing"
     if "newest_day" in challenger:
@@ -153,11 +165,17 @@ def main():
         champion_info, champion_model = load(champion_files)
         champion = scores(champion_model, champion_info, test, y)
 
+    switch = (
+        champion_files is not None
+        and params["compare"].get("switch_to") == challenger_info["model"]
+        and champion_info["model"] != challenger_info["model"]
+    )
     promoted, reason = decide(
         challenger, champion,
         servable=hasattr(challenger_model, "predict_proba"),
         has_champion=champion_files is not None,
-        tolerance=float(params["compare"]["tolerance"])
+        tolerance=float(params["compare"]["tolerance"]),
+        switch=switch
     )
     winner = challenger_files if promoted else champion_files
     if winner is None:

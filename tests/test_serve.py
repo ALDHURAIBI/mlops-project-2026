@@ -17,19 +17,20 @@ from reference import build_reference
 from test_models import SETTINGS
 
 
-@pytest.fixture(scope="module")
-def service(tmp_path_factory):
+@pytest.fixture(scope="module", params=["random_forest", "semi_autoencoder"])
+def service(request, tmp_path_factory):
     # Model store in a temporary folder, not ~/bentoml.
-    home = tmp_path_factory.mktemp("bentoml")
+    name = request.param
+    home = tmp_path_factory.mktemp(f"bentoml-{name}")
     BentoMLContainer.bentoml_home.set(str(home))
 
     X, y = make_flows()
-    model = build_model("random_forest", SETTINGS, seed=1).fit(X, y)
+    model = build_model(name, SETTINGS, seed=1).fit(X, y)
     bentoml.sklearn.save_model(
         "network_intrusion_classifier", model,
-        metadata={"model": "random_forest", "selected_model": "Random Forest",
+        metadata={"model": name, "selected_model": name,
                   "feature_columns": FEATURES},
-        custom_objects={"reference": build_reference("random_forest", model, X, X, 0)},
+        custom_objects={"reference": build_reference(name, model, X, X, 0)},
     )
     sys.modules.pop("serve", None)
     serve = importlib.import_module("serve")
@@ -46,6 +47,7 @@ def test_predict(service):
     assert response["model_version"].startswith("network_intrusion_classifier:")
     assert len(response["attack"]) == len(response["probability"]) == 10
     assert set(response["attack"]) <= {0, 1}
+    assert all(0 <= p <= 1 for p in response["probability"])
 
 
 def test_missing_feature_is_rejected(service):

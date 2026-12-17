@@ -2,6 +2,8 @@
 
 MLOps project 2026 (TSM-MachLeData). A binary IDS (benign / attack) trained on the NetFlow records of
 NF-UNSW-NB15-v3, then replayed day by day on NF-CICIDS2018-v3 to measure drift and test retraining.
+The deployed model (since v0.3.0) is the semi-supervised autoencoder (`src/models/semi_autoencoder.py`), the best one
+on the CIC replay; the random forest was deployed until v0.2.0.
 
 ## Setup
 
@@ -20,7 +22,10 @@ dvc pull                      # data and models from the GCS bucket
   `src/models/<model>.py`; written to `models/challenger/`, results in `evaluation/challenger/`
 - `compare`: the challenger and the champion (`models/champion/` on `main`, the deployed model) scored on the same
   test data; the better one is copied to `models/champion/` (the challenger needs `predict_proba` to be served).
-  Result in `evaluation/compare.json`. Always reruns, as `main` can change
+  Result in `evaluation/compare.json`. Always reruns, as `main` can change. Changing the kind of model is a decision
+  of the team: when `compare.switch_to` names the challenger's model and the champion is another one, the challenger
+  is promoted whatever its test MCC (the test data has no new attack family; the replay decided), then the usual rule
+  applies again
 - `evaluate_champion`: the champion on the test data, results in `evaluation/champion/`; it only reruns when the
   champion changes
 - `package`: exports the champion for BentoML; it only reruns when the champion changes
@@ -90,8 +95,8 @@ model features (`null` for a missing value):
 
 | Endpoint | Body | Answer |
 |---|---|---|
-| `/predict` | `{"flows": [...]}` | `model_version`, `attack` (0/1) and `probability` of each flow |
-| `/explain` | `{"flows": [...]}` | `contributions`: SHAP value of each feature for each flow |
+| `/predict` | `{"flows": [...]}` | `model_version`, `attack` (0/1) and `probability` of each flow: an attack score in [0, 1]; for the autoencoders, their error `e` mapped to `e / (e + threshold)`, 0.5 at the threshold |
+| `/explain` | `{"flows": [...]}` | `contributions`: attribution of each feature for each flow (SHAP, or Integrated Gradients for the autoencoders) |
 | `/info` | `{}` | `model_version`, `model`, `features`, `reference` (training profile for the drift monitoring) |
 
 `/predict` never computes explanations, so it stays fast; the SOC console

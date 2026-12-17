@@ -2,7 +2,7 @@
 # folder). The model settings come from params.yaml (train).
 
 # Models replayed: one stage per model (replay@random_forest...).
-models: [dummy, logistic_regression, random_forest, autoencoder]
+models: [dummy, logistic_regression, random_forest, autoencoder, semi_autoencoder]
 
 sample_fraction: 0.20       # share of the 20 M CIC flows used
 min_flows_per_day: 10000    # skip days with almost no traffic (27 Feb)
